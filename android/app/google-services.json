@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "898024306951",
+    "project_id": "worker-dfa6c",
+    "storage_bucket": "worker-dfa6c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:898024306951:android:b6c98f7becaff48070ada2",
+        "android_client_info": {
+          "package_name": "com.workermanagement.workermanagement"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKWHzdnLI186hZP4QoZ1fOGeTX0Y4rpIw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

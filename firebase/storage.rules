@@ -1,0 +1,56 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isValidFileSize(maxSizeMB) {
+      return request.resource.size < maxSizeMB * 1024 * 1024;
+    }
+    
+    function isValidImageType() {
+      return request.resource.contentType.matches('image/.*');
+    }
+    
+    function isValidDocumentType() {
+      return request.resource.contentType.matches('image/.*') ||
+             request.resource.contentType == 'application/pdf' ||
+             request.resource.contentType.matches('application/.*document.*') ||
+             request.resource.contentType.matches('application/.*sheet.*');
+    }
+    
+    // Task attachments
+    match /tasks/{taskId}/attachments/{fileName} {
+      // Authenticated users can read
+      allow read: if isAuthenticated();
+      
+      // Authenticated users can upload valid files up to 10MB
+      allow create: if isAuthenticated() && 
+                       isValidDocumentType() && 
+                       isValidFileSize(10);
+      
+      // Only allow delete (no updates)
+      allow delete: if isAuthenticated();
+      allow update: if false;
+    }
+    
+    // Profile images
+    match /profiles/{fileName} {
+      // Anyone can read profile images
+      allow read: if true;
+      
+      // Only the owner can upload their profile image
+      allow create, update: if isAuthenticated() && 
+                               fileName.split('.')[0] == request.auth.uid &&
+                               isValidImageType() && 
+                               isValidFileSize(5);
+      
+      // Only the owner can delete their profile image
+      allow delete: if isAuthenticated() && 
+                       fileName.split('.')[0] == request.auth.uid;
+    }
+  }
+}

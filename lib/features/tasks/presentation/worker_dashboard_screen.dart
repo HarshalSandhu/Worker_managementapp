@@ -1,0 +1,799 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../../../services/auth_service.dart';
+import '../../../services/firestore_service.dart';
+import '../../../services/chat_service.dart';
+import '../domain/task_model.dart';
+import '../../../core/widgets/common_widgets.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/helpers.dart';
+import '../../chat/domain/conversation_model.dart';
+import '../../auth/domain/user_model.dart';
+
+class WorkerDashboardScreen extends StatefulWidget {
+  const WorkerDashboardScreen({super.key});
+
+  @override
+  State<WorkerDashboardScreen> createState() => _WorkerDashboardScreenState();
+}
+
+class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
+  int _selectedIndex = 0;
+  String _selectedFilter = 'all';
+  int _unreadMessageCount = 0;
+  StreamSubscription<int>? _unreadCountSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _initUnreadCount();
+  }
+
+  @override
+  void dispose() {
+    _unreadCountSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _initUnreadCount() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      
+      final authService = context.read<AuthService>();
+      final chatService = context.read<ChatService>();
+      final currentUser = authService.currentUserModel;
+      
+      if (currentUser != null) {
+        _unreadCountSubscription = chatService.getTotalUnreadCount(currentUser.uid).listen(
+          (count) {
+            if (mounted) {
+              setState(() => _unreadMessageCount = count);
+            }
+          },
+          onError: (e) {
+            debugPrint('Error getting unread count: $e');
+          },
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_selectedIndex == 0 ? 'My Tasks' : _selectedIndex == 1 ? 'Messages' : 'Profile'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => context.push('/notifications'),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              if (value == 'logout') {
+                _handleLogout();
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'profile',
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline),
+                    SizedBox(width: 12),
+                    Text('Profile'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, color: Colors.red),
+                    SizedBox(width: 12),
+                    Text('Logout', style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          _buildTasksView(),
+          _buildMessagesView(),
+          _buildProfileView(),
+        ],
+      ),
+      bottomNavigationBar: _buildBottomNav(),
+    );
+  }
+
+  Widget _buildTasksView() {
+    final authService = context.watch<AuthService>();
+    final firestoreService = context.read<FirestoreService>();
+    final userId = authService.currentUserModel?.uid;
+
+    if (userId == null) {
+      return const Center(child: Text('User not found'));
+    }
+
+    return Column(
+      children: [
+        _buildFilterChips(),
+        Expanded(
+          child: StreamBuilder<List<TaskModel>>(
+            stream: firestoreService.tasksStream(assignedTo: userId),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const LoadingWidget(message: 'Loading tasks...');
+              }
+
+              if (snapshot.hasError) {
+                return AppErrorWidget(
+                  message: 'Failed to load tasks',
+                  onRetry: () => setState(() {}),
+                );
+              }
+
+              var tasks = snapshot.data ?? [];
+
+              if (_selectedFilter != 'all') {
+                tasks = tasks.where((t) => t.status == _selectedFilter).toList();
+              }
+
+              tasks.sort((a, b) {
+                final priorityCompare = b.priorityValue.compareTo(a.priorityValue);
+                if (priorityCompare != 0) return priorityCompare;
+                return a.priorityOrder.compareTo(b.priorityOrder);
+              });
+
+              if (tasks.isEmpty) {
+                return EmptyStateWidget(
+                  icon: Icons.task_alt,
+                  title: _selectedFilter == 'all'
+                      ? 'No tasks assigned'
+                      : 'No ${_selectedFilter.replaceAll('_', ' ')} tasks',
+                  subtitle: 'Tasks assigned to you will appear here',
+                );
+              }
+
+              return RefreshIndicator(
+                onRefresh: () async {
+                  setState(() {});
+                },
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: tasks.length,
+                  itemBuilder: (context, index) {
+                    return _buildTaskCard(tasks[index]);
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChips() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          _buildFilterChip('all', 'All'),
+          const SizedBox(width: 8),
+          _buildFilterChip('pending', 'Pending'),
+          const SizedBox(width: 8),
+          _buildFilterChip('in_progress', 'In Progress'),
+          const SizedBox(width: 8),
+          _buildFilterChip('completed', 'Completed'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String value, String label) {
+    final isSelected = _selectedFilter == value;
+    return FilterChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (selected) {
+        setState(() => _selectedFilter = selected ? value : 'all');
+      },
+      backgroundColor: Colors.grey.shade100,
+      selectedColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+      checkmarkColor: AppTheme.primaryColor,
+      labelStyle: TextStyle(
+        color: isSelected ? AppTheme.primaryColor : Colors.grey.shade700,
+        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+      ),
+    );
+  }
+
+  Widget _buildTaskCard(TaskModel task) {
+    final statusColor = TaskStatusColors.getBackgroundColor(task.status);
+    final statusIcon = TaskStatusColors.getStatusIcon(task.status);
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: task.isCompleted ? 2 : 4,
+      shadowColor: statusColor.withValues(alpha: 0.4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              statusColor,
+              statusColor.withValues(alpha: 0.85),
+            ],
+          ),
+        ),
+        child: InkWell(
+          onTap: () => context.push('/task/${task.id}'),
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        statusIcon,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.title,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              decoration: task.isCompleted 
+                                  ? TextDecoration.lineThrough 
+                                  : null,
+                              color: Colors.white,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            task.status.replaceAll('_', ' ').toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.9),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            task.isHighPriority
+                                ? Icons.keyboard_double_arrow_up
+                                : task.isMediumPriority
+                                    ? Icons.remove
+                                    : Icons.keyboard_double_arrow_down,
+                            size: 16,
+                            color: task.isHighPriority
+                                ? AppTheme.errorColor
+                                : task.isMediumPriority
+                                    ? AppTheme.warningColor
+                                    : AppTheme.successColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            task.priority[0].toUpperCase() + task.priority.substring(1),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: task.isHighPriority
+                                  ? AppTheme.errorColor
+                                  : task.isMediumPriority
+                                      ? AppTheme.warningColor
+                                      : AppTheme.successColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (task.description.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      task.description,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.95),
+                        fontSize: 14,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    if (task.priorityOrder > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Order #${task.priorityOrder}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    const Spacer(),
+                    if (task.deadline != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: task.isOverdue 
+                              ? Colors.white 
+                              : Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              task.isOverdue ? Icons.warning_amber : Icons.schedule,
+                              size: 14,
+                              color: task.isOverdue
+                                  ? AppTheme.errorColor
+                                  : Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              task.isOverdue 
+                                  ? 'OVERDUE' 
+                                  : DateHelpers.formatDate(task.deadline!),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: task.isOverdue
+                                    ? AppTheme.errorColor
+                                    : Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNav() {
+    return NavigationBar(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: (index) {
+        setState(() => _selectedIndex = index);
+      },
+      destinations: [
+        const NavigationDestination(
+          icon: Icon(Icons.task_outlined),
+          selectedIcon: Icon(Icons.task),
+          label: 'Tasks',
+        ),
+        NavigationDestination(
+          icon: Badge(
+            isLabelVisible: _unreadMessageCount > 0,
+            label: Text(_unreadMessageCount.toString()),
+            child: const Icon(Icons.chat_outlined),
+          ),
+          selectedIcon: const Icon(Icons.chat),
+          label: 'Messages',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person),
+          label: 'Profile',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMessagesView() {
+    final chatService = context.read<ChatService>();
+    final authService = context.watch<AuthService>();
+    final currentUser = authService.currentUserModel;
+
+    if (currentUser == null) {
+      return const Center(child: Text('User not found'));
+    }
+
+    return StreamBuilder<List<ConversationModel>>(
+      stream: chatService.getConversationsStream(currentUser.uid),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingWidget(message: 'Loading messages...');
+        }
+
+        final conversations = snapshot.data ?? [];
+
+        if (conversations.isEmpty) {
+          return _buildEmptyMessagesState(currentUser);
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: conversations.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final conversation = conversations[index];
+            return _buildConversationTile(conversation, currentUser);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildEmptyMessagesState(UserModel currentUser) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.chat_bubble_outline,
+            size: 80,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No messages yet',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Colors.grey[600],
+                ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Your admin will contact you here',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.grey[500],
+                ),
+          ),
+          const SizedBox(height: 24),
+          if (currentUser.managerId != null)
+            ElevatedButton.icon(
+              onPressed: () => _startConversationWithManager(currentUser),
+              icon: const Icon(Icons.chat),
+              label: const Text('Message Admin'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConversationTile(ConversationModel conversation, UserModel currentUser) {
+    final otherName = conversation.getOtherParticipantName(currentUser.uid);
+    final unreadCount = conversation.getUnreadCountForUser(currentUser.uid);
+    final hasUnread = unreadCount > 0;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      leading: CircleAvatar(
+        backgroundColor: AppTheme.primaryColor,
+        child: Text(
+          otherName.isNotEmpty ? otherName[0].toUpperCase() : '?',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              otherName,
+              style: TextStyle(
+                fontWeight: hasUnread ? FontWeight.bold : FontWeight.normal,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+          ),
+          if (hasUnread) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                unreadCount.toString(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+      subtitle: conversation.lastMessage != null
+          ? Text(
+              conversation.lastMessage!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
+                color: hasUnread ? Colors.black87 : Colors.grey[600],
+              ),
+            )
+          : const Text(
+              'No messages yet',
+              style: TextStyle(fontStyle: FontStyle.italic),
+            ),
+      trailing: conversation.lastMessageTime != null
+          ? Text(
+              _formatMessageTime(conversation.lastMessageTime!),
+              style: TextStyle(
+                fontSize: 12,
+                color: hasUnread ? AppTheme.primaryColor : Colors.grey,
+              ),
+            )
+          : null,
+      onTap: () => context.push('/chat/${conversation.id}'),
+    );
+  }
+
+  String _formatMessageTime(DateTime time) {
+    final now = DateTime.now();
+    final diff = now.difference(time);
+
+    if (diff.inDays == 0) {
+      return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    } else if (diff.inDays == 1) {
+      return 'Yesterday';
+    } else if (diff.inDays < 7) {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return days[time.weekday - 1];
+    } else {
+      return '${time.day}/${time.month}';
+    }
+  }
+
+  Future<void> _startConversationWithManager(UserModel currentUser) async {
+    final firestoreService = context.read<FirestoreService>();
+    final chatService = context.read<ChatService>();
+
+    if (currentUser.managerId == null) {
+      UiHelpers.showSnackBar(context, 'No manager assigned', isError: true);
+      return;
+    }
+
+    try {
+      final manager = await firestoreService.getUser(currentUser.managerId!);
+      if (manager == null) {
+        if (mounted) {
+          UiHelpers.showSnackBar(context, 'Manager not found', isError: true);
+        }
+        return;
+      }
+
+      final conversation = await chatService.getOrCreateConversation(
+        currentUserId: currentUser.uid,
+        currentUserName: currentUser.name,
+        otherUserId: manager.uid,
+        otherUserName: manager.name,
+      );
+
+      if (conversation != null && mounted) {
+        context.push('/chat/${conversation.id}');
+      }
+    } catch (e) {
+      if (mounted) {
+        UiHelpers.showSnackBar(context, 'Failed to start conversation', isError: true);
+      }
+    }
+  }
+
+  Widget _buildProfileView() {
+    final authService = context.watch<AuthService>();
+    final user = authService.currentUserModel;
+
+    if (user == null) {
+      return const Center(child: Text('User not found'));
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          const SizedBox(height: 24),
+          CircleAvatar(
+            radius: 50,
+            backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+            child: Text(
+              user.name.isNotEmpty ? user.name[0].toUpperCase() : 'W',
+              style: const TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryColor,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            user.name,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            user.phone ?? user.email ?? '',
+            style: TextStyle(
+              fontSize: 16,
+              color: Colors.grey.shade600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Chip(
+            label: Text(
+              user.role.toUpperCase(),
+              style: const TextStyle(fontSize: 12),
+            ),
+            backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
+            labelStyle: const TextStyle(color: AppTheme.primaryColor),
+          ),
+          const SizedBox(height: 32),
+          _buildProfileStats(),
+          const SizedBox(height: 32),
+          _buildProfileActions(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileStats() {
+    final authService = context.watch<AuthService>();
+    final firestoreService = context.read<FirestoreService>();
+    final userId = authService.currentUserModel?.uid;
+
+    if (userId == null) return const SizedBox.shrink();
+
+    return FutureBuilder<Map<String, dynamic>>(
+      future: firestoreService.getWorkerPerformance(userId),
+      builder: (context, snapshot) {
+        final stats = snapshot.data ??
+            {
+              'totalTasks': 0,
+              'completed': 0,
+              'pending': 0,
+              'inProgress': 0,
+            };
+
+        return Wrap(
+          alignment: WrapAlignment.spaceEvenly,
+          spacing: 16,
+          runSpacing: 16,
+          children: [
+            _buildStatItem('Total', stats['totalTasks'].toString()),
+            _buildStatItem('Completed', stats['completed'].toString()),
+            _buildStatItem('Pending', stats['pending'].toString()),
+            _buildStatItem('In Progress', stats['inProgress'].toString()),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildStatItem(String label, String value) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.primaryColor,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey.shade600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileActions() {
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.notifications_outlined),
+          title: const Text('Notifications'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/notifications'),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.logout, color: Colors.red),
+          title: const Text('Logout', style: TextStyle(color: Colors.red)),
+          onTap: _handleLogout,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _handleLogout() async {
+    final confirmed = await UiHelpers.showConfirmDialog(
+      context,
+      title: 'Logout',
+      message: 'Are you sure you want to logout?',
+      confirmText: 'Logout',
+      confirmColor: Colors.red,
+    );
+
+    if (confirmed == true && mounted) {
+      await context.read<AuthService>().signOut();
+      if (mounted) {
+        UiHelpers.showSnackBar(context, 'Logged out successfully');
+        context.go('/login');
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Worker icon (person with badge) -->
+    <group android:translateX="27" android:translateY="27">
+        <!-- Head -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M27,12c6.63,0 12,5.37 12,12c0,6.63 -5.37,12 -12,12c-6.63,0 -12,-5.37 -12,-12C15,17.37 20.37,12 27,12z"/>
+        <!-- Body -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M27,38c-11.05,0 -20,4.48 -20,10v6h40v-6C47,42.48 38.05,38 27,38z"/>
+    </group>
+</vector>
