@@ -287,4 +287,39 @@ class StorageService {
       debugPrint('Error deleting profile images: $e');
     }
   }
+
+  Future<String?> uploadDefectImage(
+    String defectId,
+    String fileName,
+    Uint8List fileBytes,
+  ) async {
+    if (!_storageEnabled) {
+      return null;
+    }
+
+    try {
+      final ext = path.extension(fileName).toLowerCase().replaceAll('.', '');
+      if (!['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext)) {
+        return null;
+      }
+
+      if (fileBytes.length > maxFileSizeMB * 1024 * 1024) {
+        return null;
+      }
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final sanitizedName = fileName.replaceAll(RegExp(r'[^\w\s.-]'), '_');
+      final uniqueName = '${timestamp}_$sanitizedName';
+      final storagePath = 'defects/$defectId/$uniqueName';
+
+      final ref = FirebaseStorage.instance.ref().child(storagePath);
+      final metadata = SettableMetadata(contentType: _getMimeType(ext));
+      final uploadTask = ref.putData(fileBytes, metadata);
+      final snapshot = await uploadTask;
+      return await snapshot.ref.getDownloadURL();
+    } catch (e) {
+      debugPrint('Error uploading defect image: $e');
+      return null;
+    }
+  }
 }

@@ -30,7 +30,7 @@ class DefectImage {
 
 class DefectModel {
   final String id;
-  final String taskId;
+  final String? taskId;
   final String? taskTitle;
   final String reportedBy;
   final String reportedByName;
@@ -44,7 +44,7 @@ class DefectModel {
 
   DefectModel({
     required this.id,
-    required this.taskId,
+    this.taskId,
     this.taskTitle,
     required this.reportedBy,
     required this.reportedByName,
@@ -69,7 +69,7 @@ class DefectModel {
   factory DefectModel.fromMap(Map<String, dynamic> data, String id) {
     return DefectModel(
       id: id,
-      taskId: data['taskId'] ?? '',
+      taskId: data['taskId'],
       taskTitle: data['taskTitle'],
       reportedBy: data['reportedBy'] ?? '',
       reportedByName: data['reportedByName'] ?? '',

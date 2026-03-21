@@ -40,13 +40,14 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   void _initUnreadCount() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      
+
       final authService = context.read<AuthService>();
       final chatService = context.read<ChatService>();
       final currentUser = authService.currentUserModel;
-      
+
       if (currentUser != null) {
-        _unreadCountSubscription = chatService.getTotalUnreadCount(currentUser.uid).listen(
+        _unreadCountSubscription =
+            chatService.getTotalUnreadCount(currentUser.uid).listen(
           (count) {
             if (mounted) {
               setState(() => _unreadMessageCount = count);
@@ -64,7 +65,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_selectedIndex == 0 ? 'My Tasks' : _selectedIndex == 1 ? 'Messages' : 'Profile'),
+        title: Text(_selectedIndex == 0
+            ? 'My Tasks'
+            : _selectedIndex == 1
+                ? 'Messages'
+                : 'Profile'),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
@@ -111,6 +116,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.push('/report-defect'),
+        backgroundColor: Colors.orange,
+        child: const Icon(Icons.warning, color: Colors.white),
+      ),
     );
   }
 
@@ -144,11 +154,13 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               var tasks = snapshot.data ?? [];
 
               if (_selectedFilter != 'all') {
-                tasks = tasks.where((t) => t.status == _selectedFilter).toList();
+                tasks =
+                    tasks.where((t) => t.status == _selectedFilter).toList();
               }
 
               tasks.sort((a, b) {
-                final priorityCompare = b.priorityValue.compareTo(a.priorityValue);
+                final priorityCompare =
+                    b.priorityValue.compareTo(a.priorityValue);
                 if (priorityCompare != 0) return priorityCompare;
                 return a.priorityOrder.compareTo(b.priorityOrder);
               });
@@ -221,7 +233,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   Widget _buildTaskCard(TaskModel task) {
     final statusColor = TaskStatusColors.getBackgroundColor(task.status);
     final statusIcon = TaskStatusColors.getStatusIcon(task.status);
-    
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: task.isCompleted ? 2 : 4,
@@ -273,8 +285,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              decoration: task.isCompleted 
-                                  ? TextDecoration.lineThrough 
+                              decoration: task.isCompleted
+                                  ? TextDecoration.lineThrough
                                   : null,
                               color: Colors.white,
                             ),
@@ -295,7 +307,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
@@ -318,7 +331,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            task.priority[0].toUpperCase() + task.priority.substring(1),
+                            task.priority[0].toUpperCase() +
+                                task.priority.substring(1),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -358,7 +372,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                   children: [
                     if (task.priorityOrder > 0) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
@@ -377,10 +392,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     const Spacer(),
                     if (task.deadline != null) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: task.isOverdue 
-                              ? Colors.white 
+                          color: task.isOverdue
+                              ? Colors.white
                               : Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -388,7 +404,9 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              task.isOverdue ? Icons.warning_amber : Icons.schedule,
+                              task.isOverdue
+                                  ? Icons.warning_amber
+                                  : Icons.schedule,
                               size: 14,
                               color: task.isOverdue
                                   ? AppTheme.errorColor
@@ -396,8 +414,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              task.isOverdue 
-                                  ? 'OVERDUE' 
+                              task.isOverdue
+                                  ? 'OVERDUE'
                                   : DateHelpers.formatDate(task.deadline!),
                               style: TextStyle(
                                 fontSize: 12,
@@ -522,7 +540,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _buildConversationTile(ConversationModel conversation, UserModel currentUser) {
+  Widget _buildConversationTile(
+      ConversationModel conversation, UserModel currentUser) {
     final otherName = conversation.getOtherParticipantName(currentUser.uid);
     final unreadCount = conversation.getUnreadCountForUser(currentUser.uid);
     final hasUnread = unreadCount > 0;
@@ -533,7 +552,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         backgroundColor: AppTheme.primaryColor,
         child: Text(
           otherName.isNotEmpty ? otherName[0].toUpperCase() : '?',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style:
+              const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
       title: Row(
@@ -641,7 +661,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to start conversation', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to start conversation',
+            isError: true);
       }
     }
   }

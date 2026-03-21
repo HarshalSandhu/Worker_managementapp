@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:html' as html;
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../domain/task_model.dart';
@@ -510,24 +511,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Future<void> _downloadFile(TaskAttachment attachment) async {
     try {
-      await Clipboard.setData(ClipboardData(text: attachment.url));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                'Download link for "${attachment.name}" copied!\nPaste it in browser to download.'),
-            duration: const Duration(seconds: 4),
-            action: SnackBarAction(
-              label: 'OK',
-              onPressed: () {},
-            ),
-          ),
-        );
-      }
+      html.AnchorElement(href: attachment.url)
+        ..setAttribute('download', attachment.name)
+        ..click();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to copy link: $e')),
+          SnackBar(content: Text('Failed to download: $e')),
         );
       }
     }
