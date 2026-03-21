@@ -20,7 +20,7 @@ class AuthService extends ChangeNotifier {
   bool _isVerifyingPhone = false;
 
   // Real-time listener for user document changes
-  StreamSubscription<QuerySnapshot>? _userDocSubscription;
+  StreamSubscription<DocumentSnapshot>? _userDocSubscription;
 
   User? get firebaseUser => _firebaseUser;
   UserModel? get currentUserModel => _currentUserModel;
@@ -61,13 +61,11 @@ class AuthService extends ChangeNotifier {
 
     _userDocSubscription = _firestore
         .collection(AppConstants.usersCollection)
-        .where('uid', isEqualTo: uid)
-        .limit(1)
+        .doc(uid)
         .snapshots()
         .listen(
-      (snapshot) {
-        if (snapshot.docs.isNotEmpty) {
-          final doc = snapshot.docs.first;
+      (doc) {
+        if (doc.exists) {
           final newUserModel = UserModel.fromFirestore(doc);
           // Only notify if data actually changed
           if (_currentUserModel?.subscriptionPlan !=
