@@ -101,5 +101,12 @@ service cloud.firestore {
         allow read, write: if isAuthenticated();
       }
     }
+    
+    // Defects collection
+    match /defects/{defectId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
   }
 }
