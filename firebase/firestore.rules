@@ -2,98 +2,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper functions
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-    
-    function isAdmin() {
-      return isAuthenticated() && 
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-    
-    function isManagerOrAdmin() {
-      return isAuthenticated() && 
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'manager'];
-    }
-    
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-    
-    function isAssignedWorker(taskId) {
-      return isAuthenticated() && 
-        get(/databases/$(database)/documents/tasks/$(taskId)).data.assignedTo == request.auth.uid;
-    }
-    
-    function isAssignedManager(taskId) {
-      return isAuthenticated() && 
-        get(/databases/$(database)/documents/tasks/$(taskId)).data.assignedBy == request.auth.uid;
-    }
-    
-    // Users collection
+    // Anyone authenticated can read/write their own user profile
     match /users/{userId} {
-      // Anyone authenticated can read user profiles
-      allow read: if isAuthenticated();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
       
-      // Users can update their own profile (limited fields)
-      allow update: if isOwner(userId) && 
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'fcmToken', 'profileImageUrl', 'pinHash', 'failedLoginAttempts', 'lockedUntil']);
-      
-      // Only admins can create, delete, or fully update users
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin();
-      
-      // User's notifications subcollection
       match /notifications/{notificationId} {
-        allow read, write: if isOwner(userId) || isAdmin();
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
     
-    // Tasks collection
+    // All authenticated users can read/write tasks
     match /tasks/{taskId} {
-      // All authenticated users can read tasks
-      allow read: if isAuthenticated();
+      allow read: if request.auth != null;
+      allow create, update, delete: if request.auth != null;
       
-      // Managers and admins can create tasks
-      allow create: if isManagerOrAdmin();
-      
-      // Task can be updated by:
-      // - Admin (full access)
-      // - Manager who created it
-      // - Assigned worker (limited to status and request fields)
-      allow update: if isAdmin() || 
-        isAssignedManager(taskId) ||
-        (isAssignedWorker(taskId) && 
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'requestedStatus', 'requestReason', 'requestedBy', 'requestedByName', 'requestedAt']));
-      
-      // Only admins and the creating manager can delete
-      allow delete: if isAdmin() || isAssignedManager(taskId);
-      
-      // Comments subcollection
       match /comments/{commentId} {
-        // Anyone authenticated can read comments
-        allow read: if isAuthenticated();
-        
-        // Authenticated users can create comments
-        allow create: if isAuthenticated() && 
-          request.resource.data.userId == request.auth.uid;
-        
-        // Users can delete their own comments, admins can delete any
-        allow delete: if isAdmin() || 
-          resource.data.userId == request.auth.uid;
-        
-        // Admins can edit comments
-        allow update: if isAdmin();
+        allow read, write: if request.auth != null;
       }
     }
     
-    // Conversations collection (for chat)
+    // All authenticated users can read/write conversations
     match /conversations/{conversationId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if request.auth != null;
       
       match /messages/{messageId} {
-        allow read, write: if isAuthenticated();
+        allow read, write: if request.auth != null;
       }
     }
   }
