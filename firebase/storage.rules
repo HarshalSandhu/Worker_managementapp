@@ -34,16 +34,6 @@ service firebase.storage {
       allow update: if isAuthenticated();
     }
     
-    // Defect images
-    match /defects/{defectId}/{fileName} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && 
-                       request.resource.contentType.matches('image/.*') && 
-                       isValidFileSize(10);
-      allow delete: if isAuthenticated();
-      allow update: if isAuthenticated();
-    }
-    
     // Profile images
     match /profiles/{userId}/{fileName} {
       allow read: if true;

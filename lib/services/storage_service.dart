@@ -5,7 +5,6 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 import '../features/tasks/domain/task_model.dart';
-import '../features/defects/domain/defect_model.dart';
 
 class StorageResult {
   final bool success;
@@ -251,80 +250,6 @@ class StorageService {
       debugPrint('Error uploading profile image: $e');
       return null;
     }
-  }
-
-  Future<List<DefectImage>> uploadDefectImages(
-    String defectId,
-    List<PlatformFile> files,
-  ) async {
-    if (!_storageEnabled) {
-      debugPrint('StorageService: Storage is disabled');
-      return [];
-    }
-
-    if (files.isEmpty) {
-      return [];
-    }
-
-    final List<DefectImage> images = [];
-
-    for (final file in files) {
-      try {
-        if (file.size > maxFileSizeMB * 1024 * 1024) {
-          debugPrint('Image ${file.name} exceeds max size');
-          continue;
-        }
-
-        final ext = path.extension(file.name).toLowerCase().replaceAll('.', '');
-        if (!['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext)) {
-          debugPrint('Invalid image format: $ext');
-          continue;
-        }
-
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final sanitizedName = file.name.replaceAll(RegExp(r'[^\w\s.-]'), '_');
-        final uniqueName = '${timestamp}_$sanitizedName';
-        final storagePath = 'defects/$defectId/$uniqueName';
-
-        final ref = FirebaseStorage.instance.ref().child(storagePath);
-
-        Uint8List? fileBytes;
-
-        if (kIsWeb) {
-          fileBytes = file.bytes;
-        } else {
-          if (file.bytes != null) {
-            fileBytes = file.bytes;
-          } else if (file.path != null) {
-            fileBytes = await File(file.path!).readAsBytes();
-          }
-        }
-
-        if (fileBytes == null || fileBytes.isEmpty) {
-          debugPrint(
-              'StorageService: fileBytes is null or empty for ${file.name}');
-          continue;
-        }
-
-        final metadata = SettableMetadata(contentType: 'image/$ext');
-        final uploadTask = ref.putData(fileBytes, metadata);
-        final snapshot = await uploadTask;
-        final url = await snapshot.ref.getDownloadURL();
-
-        images.add(DefectImage(
-          url: url,
-          name: file.name,
-          size: file.size,
-        ));
-
-        debugPrint(
-            'StorageService: Uploaded defect image ${file.name} -> $url');
-      } catch (e) {
-        debugPrint('StorageService: Error uploading image ${file.name}: $e');
-      }
-    }
-
-    return images;
   }
 
   Future<void> deleteTaskAttachment(String taskId, String fileUrl) async {
