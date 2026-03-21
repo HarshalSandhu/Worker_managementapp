@@ -31,11 +31,6 @@ service cloud.firestore {
         get(/databases/$(database)/documents/tasks/$(taskId)).data.assignedBy == request.auth.uid;
     }
     
-    // ADMIN HAS FULL ACCESS TO EVERYTHING
-    match /{document=**} {
-      allow read, write: if isAdmin();
-    }
-    
     // Users collection
     match /users/{userId} {
       // Anyone authenticated can read user profiles
