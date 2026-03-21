@@ -17,7 +17,7 @@ class NotificationService {
 
   Future<void> initialize() async {
     if (kIsWeb) {
-      debugPrint('Notifications not initialized on web');
+      await _initializeWebNotifications();
       return;
     }
     await _requestPermissions();
@@ -25,6 +25,105 @@ class NotificationService {
     await _configureFCM();
     _fcmToken = await _messaging.getToken();
     debugPrint('FCM Token: $_fcmToken');
+  }
+
+  Future<void> _initializeWebNotifications() async {
+    try {
+      final supported = await _messaging.isSupported();
+      if (!supported) {
+        debugPrint('Web notifications not supported');
+        return;
+      }
+
+      final settings = await _messaging.requestPermission(
+        alert: true,
+        announcement: false,
+        badge: true,
+        carPlay: false,
+        criticalAlert: false,
+        provisional: true,
+        sound: true,
+      );
+
+      debugPrint(
+          'Web notification permission status: ${settings.authorizationStatus}');
+
+      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional) {
+        _fcmToken = await _messaging.getToken(
+          vapidKey:
+              'BAIRsOcXiryBJ1V5_xEKBggOGcITzJVzJOp3E5eug79_6x3xKXvFfLVOyz8W4ugyS8ZjpB1U8LinDIsS6MLL530',
+        );
+        debugPrint('Web FCM Token: $_fcmToken');
+
+        FirebaseMessaging.onMessage.listen(_handleWebForegroundMessage);
+        FirebaseMessaging.onMessageOpenedApp
+            .listen(_handleWebBackgroundMessageTap);
+      }
+    } catch (e) {
+      debugPrint('Web notification initialization error: $e');
+    }
+  }
+
+  void _handleWebForegroundMessage(RemoteMessage message) {
+    debugPrint('Web foreground message received: ${message.messageId}');
+
+    final notification = message.notification;
+    if (notification != null) {
+      _showWebNotification(
+        title: notification.title ?? 'Notification',
+        body: notification.body ?? '',
+        data: message.data.map((k, v) => MapEntry(k, v.toString())),
+      );
+    }
+  }
+
+  void _handleWebBackgroundMessageTap(RemoteMessage message) {
+    debugPrint('Web background message tapped: ${message.messageId}');
+  }
+
+  void _showWebNotification({
+    required String title,
+    required String body,
+    Map<String, String> data = const {},
+  }) {
+    if (kIsWeb && _webNotificationSupported) {
+      _displayNotification(title, body, data);
+    }
+  }
+
+  bool _webNotificationSupported = true;
+
+  Future<void> _displayNotification(
+      String title, String body, Map<String, String> data) async {
+    try {
+      if (_webNotificationSupported) {
+        await _requestWebNotificationPermission();
+      }
+    } catch (e) {
+      debugPrint('Error showing web notification: $e');
+    }
+  }
+
+  Future<void> _requestWebNotificationPermission() async {
+    if (kIsWeb && _webNotificationSupported) {
+      try {
+        final permission = await FirebaseMessaging.instance.requestPermission(
+          alert: true,
+          announcement: false,
+          badge: true,
+          carPlay: false,
+          criticalAlert: false,
+          provisional: true,
+          sound: true,
+        );
+        if (permission.authorizationStatus == AuthorizationStatus.denied) {
+          _webNotificationSupported = false;
+        }
+      } catch (e) {
+        _webNotificationSupported = false;
+      }
+    }
   }
 
   Future<void> _requestPermissions() async {
@@ -143,6 +242,17 @@ class NotificationService {
   }
 
   Future<String?> getToken() async {
+    if (kIsWeb) {
+      try {
+        _fcmToken = await _messaging.getToken(
+          vapidKey:
+              'BAIRsOcXiryBJ1V5_xEKBggOGcITzJVzJOp3E5eug79_6x3xKXvFfLVOyz8W4ugyS8ZjpB1U8LinDIsS6MLL530',
+        );
+      } catch (e) {
+        debugPrint('Error getting web FCM token: $e');
+      }
+      return _fcmToken;
+    }
     _fcmToken = await _messaging.getToken();
     return _fcmToken;
   }
