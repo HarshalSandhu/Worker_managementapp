@@ -16,6 +16,10 @@ import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/chat/presentation/conversations_screen.dart';
 import '../features/chat/presentation/chat_screen.dart';
 import '../features/subscription/presentation/subscription_screen.dart';
+import '../features/defects/presentation/report_defect_screen.dart';
+import '../features/defects/presentation/admin_defects_screen.dart';
+import '../features/defects/presentation/worker_defects_screen.dart';
+import '../features/defects/presentation/defect_detail_screen.dart';
 import '../core/widgets/splash_screen.dart';
 
 class AppRouter {
@@ -28,27 +32,28 @@ class AppRouter {
         final isLoading = authService.isLoading;
         final currentUser = authService.currentUserModel;
         final currentPath = state.matchedLocation;
-        
-        final isAuthRoute = currentPath == '/login' ||
-            currentPath == '/phone-login';
-        
+
+        final isAuthRoute =
+            currentPath == '/login' || currentPath == '/phone-login';
+
         final isSplashRoute = currentPath == '/';
-        
-        debugPrint('Router: path=$currentPath, isLoggedIn=$isLoggedIn, isLoading=$isLoading');
-        
+
+        debugPrint(
+            'Router: path=$currentPath, isLoggedIn=$isLoggedIn, isLoading=$isLoading');
+
         // Still loading - stay where we are (don't redirect)
         if (isLoading) {
           debugPrint('Router: isLoading, returning null');
           return null;
         }
-        
+
         // Not logged in - go to login (unless already on auth route)
         if (!isLoggedIn) {
           final result = isAuthRoute ? null : '/login';
           debugPrint('Router: !isLoggedIn, returning $result');
           return result;
         }
-        
+
         // Logged in - redirect away from auth routes and splash
         if (isLoggedIn && (isAuthRoute || isSplashRoute)) {
           if (currentUser != null) {
@@ -63,7 +68,7 @@ class AppRouter {
           }
           return '/worker-dashboard';
         }
-        
+
         return null;
       },
       routes: [
@@ -139,6 +144,35 @@ class AppRouter {
         GoRoute(
           path: '/subscription',
           builder: (context, state) => const SubscriptionScreen(),
+        ),
+        GoRoute(
+          path: '/report-defect',
+          builder: (context, state) {
+            final taskId = state.uri.queryParameters['taskId'];
+            return ReportDefectScreen(taskId: taskId);
+          },
+        ),
+        GoRoute(
+          path: '/defects',
+          builder: (context, state) => const AdminDefectsScreen(),
+        ),
+        GoRoute(
+          path: '/defect/:defectId',
+          builder: (context, state) {
+            final defectId = state.pathParameters['defectId']!;
+            return DefectDetailScreen(defectId: defectId);
+          },
+        ),
+        GoRoute(
+          path: '/my-defects',
+          builder: (context, state) => const WorkerDefectsScreen(),
+        ),
+        GoRoute(
+          path: '/worker-defect/:defectId',
+          builder: (context, state) {
+            final defectId = state.pathParameters['defectId']!;
+            return DefectDetailScreen(defectId: defectId);
+          },
         ),
       ],
       errorBuilder: (context, state) => Scaffold(

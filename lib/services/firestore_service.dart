@@ -6,6 +6,7 @@ import '../features/auth/domain/user_model.dart';
 import '../features/tasks/domain/task_model.dart';
 import '../features/tasks/domain/comment_model.dart';
 import '../features/notifications/domain/notification_model.dart';
+import '../features/defects/domain/defect_model.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -17,14 +18,19 @@ class FirestoreService {
   CollectionReference get _tasksCollection =>
       _firestore.collection(AppConstants.tasksCollection);
 
+  CollectionReference get _defectsCollection =>
+      _firestore.collection('defects');
+
   CollectionReference _commentsCollection(String taskId) =>
       _tasksCollection.doc(taskId).collection(AppConstants.commentsCollection);
 
   CollectionReference _notificationsCollection(String userId) =>
-      _usersCollection.doc(userId).collection(AppConstants.notificationsCollection);
+      _usersCollection
+          .doc(userId)
+          .collection(AppConstants.notificationsCollection);
 
   // ========== User Operations ==========
-  
+
   Future<UserModel?> getUser(String userId) async {
     final doc = await _usersCollection.doc(userId).get();
     if (doc.exists) {
@@ -42,9 +48,10 @@ class FirestoreService {
     });
   }
 
-  Future<List<UserModel>> getUsers({String? role, String? managerId, String? adminId}) async {
+  Future<List<UserModel>> getUsers(
+      {String? role, String? managerId, String? adminId}) async {
     Query query = _usersCollection;
-    
+
     if (role != null) {
       query = query.where('role', isEqualTo: role);
     }
@@ -54,16 +61,18 @@ class FirestoreService {
     if (adminId != null) {
       query = query.where('adminId', isEqualTo: adminId);
     }
-    
+
     final snapshot = await query.get();
     return snapshot.docs.map((doc) => UserModel.fromFirestore(doc)).toList();
   }
 
-  Stream<List<UserModel>> usersStream({String? role, String? managerId, String? adminId}) {
-    debugPrint('usersStream: role=$role, managerId=$managerId, adminId=$adminId');
-    
+  Stream<List<UserModel>> usersStream(
+      {String? role, String? managerId, String? adminId}) {
+    debugPrint(
+        'usersStream: role=$role, managerId=$managerId, adminId=$adminId');
+
     Query query = _usersCollection;
-    
+
     if (role != null) {
       query = query.where('role', isEqualTo: role);
     }
@@ -73,7 +82,7 @@ class FirestoreService {
     if (adminId != null) {
       query = query.where('adminId', isEqualTo: adminId);
     }
-    
+
     return query.snapshots().map((snapshot) {
       debugPrint('usersStream: Got ${snapshot.docs.length} users');
       return snapshot.docs.map((doc) => UserModel.fromFirestore(doc)).toList();
@@ -92,7 +101,8 @@ class FirestoreService {
     await _usersCollection.doc(userId).delete();
   }
 
-  Future<List<UserModel>> getWorkers({String? managerId, String? adminId}) async {
+  Future<List<UserModel>> getWorkers(
+      {String? managerId, String? adminId}) async {
     return getUsers(role: 'worker', managerId: managerId, adminId: adminId);
   }
 
@@ -134,7 +144,7 @@ class FirestoreService {
     int? limit,
   }) async {
     Query query = _tasksCollection.orderBy('createdAt', descending: true);
-    
+
     if (assignedTo != null) {
       query = query.where('assignedTo', isEqualTo: assignedTo);
     }
@@ -153,21 +163,24 @@ class FirestoreService {
     if (limit != null) {
       query = query.limit(limit);
     }
-    
+
     final snapshot = await query.get();
-    var tasks = snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
-    
+    var tasks =
+        snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
+
     if (deadlineBefore != null) {
-      tasks = tasks.where((t) => 
-        t.deadline != null && t.deadline!.isBefore(deadlineBefore)
-      ).toList();
+      tasks = tasks
+          .where(
+              (t) => t.deadline != null && t.deadline!.isBefore(deadlineBefore))
+          .toList();
     }
     if (deadlineAfter != null) {
-      tasks = tasks.where((t) => 
-        t.deadline != null && t.deadline!.isAfter(deadlineAfter)
-      ).toList();
+      tasks = tasks
+          .where(
+              (t) => t.deadline != null && t.deadline!.isAfter(deadlineAfter))
+          .toList();
     }
-    
+
     return tasks;
   }
 
@@ -178,7 +191,7 @@ class FirestoreService {
     String? adminId,
   }) {
     Query query = _tasksCollection.orderBy('createdAt', descending: true);
-    
+
     if (assignedTo != null) {
       query = query.where('assignedTo', isEqualTo: assignedTo);
     }
@@ -191,50 +204,59 @@ class FirestoreService {
     if (adminId != null) {
       query = query.where('adminId', isEqualTo: adminId);
     }
-    
+
     return query.snapshots().map((snapshot) =>
         snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList());
   }
 
   Stream<List<TaskModel>> allTasksStream({required String adminId}) {
     debugPrint('allTasksStream: Querying tasks with adminId = $adminId');
-    
+
     return _tasksCollection
         .where('adminId', isEqualTo: adminId)
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-          debugPrint('allTasksStream: Got ${snapshot.docs.length} tasks');
-          for (var doc in snapshot.docs) {
-            final data = doc.data() as Map<String, dynamic>;
-            debugPrint('  Task ${doc.id}: adminId = ${data['adminId']}');
-          }
-          return snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
-        });
+      debugPrint('allTasksStream: Got ${snapshot.docs.length} tasks');
+      for (var doc in snapshot.docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        debugPrint('  Task ${doc.id}: adminId = ${data['adminId']}');
+      }
+      return snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
+    });
+  }
+
+  Stream<List<TaskModel>> workerTasksStream(String workerId) {
+    return _tasksCollection
+        .where('assignedTo', isEqualTo: workerId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snapshot) =>
+            snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList());
   }
 
   Future<String> createTask(TaskModel task) async {
     final id = task.id.isEmpty ? _uuid.v4() : task.id;
     final taskWithId = task.copyWith(id: id);
     final firestoreData = taskWithId.toFirestore();
-    
+
     debugPrint('createTask: Creating task with id = $id');
     debugPrint('createTask: adminId in task = ${firestoreData['adminId']}');
-    
+
     await _tasksCollection.doc(id).set(firestoreData);
     return id;
   }
 
   Future<void> updateTask(String taskId, Map<String, dynamic> data) async {
     data['updatedAt'] = Timestamp.fromDate(DateTime.now());
-    
+
     // Convert DateTime values to Timestamp
     data.forEach((key, value) {
       if (value is DateTime) {
         data[key] = Timestamp.fromDate(value);
       }
     });
-    
+
     await _tasksCollection.doc(taskId).update(data);
   }
 
@@ -245,18 +267,19 @@ class FirestoreService {
   Future<void> deleteTask(String taskId) async {
     final commentsSnapshot = await _commentsCollection(taskId).get();
     final batch = _firestore.batch();
-    
+
     for (var doc in commentsSnapshot.docs) {
       batch.delete(doc.reference);
     }
     batch.delete(_tasksCollection.doc(taskId));
-    
+
     await batch.commit();
   }
 
-  Future<Map<String, int>> getTaskStatusCounts({String? assignedBy, String? adminId}) async {
+  Future<Map<String, int>> getTaskStatusCounts(
+      {String? assignedBy, String? adminId}) async {
     final tasks = await getTasks(assignedBy: assignedBy, adminId: adminId);
-    
+
     return {
       'pending': tasks.where((t) => t.status == 'pending').length,
       'in_progress': tasks.where((t) => t.status == 'in_progress').length,
@@ -272,8 +295,9 @@ class FirestoreService {
     return _commentsCollection(taskId)
         .orderBy('createdAt', descending: false)
         .snapshots()
-        .map((snapshot) =>
-            snapshot.docs.map((doc) => CommentModel.fromFirestore(doc)).toList());
+        .map((snapshot) => snapshot.docs
+            .map((doc) => CommentModel.fromFirestore(doc))
+            .toList());
   }
 
   Future<List<CommentModel>> getComments(String taskId) async {
@@ -286,7 +310,9 @@ class FirestoreService {
   Future<String> addComment(CommentModel comment) async {
     final id = comment.id.isEmpty ? _uuid.v4() : comment.id;
     final commentWithId = comment.copyWith(id: id);
-    await _commentsCollection(comment.taskId).doc(id).set(commentWithId.toFirestore());
+    await _commentsCollection(comment.taskId)
+        .doc(id)
+        .set(commentWithId.toFirestore());
     return id;
   }
 
@@ -301,16 +327,20 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) =>
-            snapshot.docs.map((doc) => NotificationModel.fromFirestore(doc)).toList());
+        .map((snapshot) => snapshot.docs
+            .map((doc) => NotificationModel.fromFirestore(doc))
+            .toList());
   }
 
-  Future<List<NotificationModel>> getNotifications(String userId, {int limit = 50}) async {
+  Future<List<NotificationModel>> getNotifications(String userId,
+      {int limit = 50}) async {
     final snapshot = await _notificationsCollection(userId)
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .get();
-    return snapshot.docs.map((doc) => NotificationModel.fromFirestore(doc)).toList();
+    return snapshot.docs
+        .map((doc) => NotificationModel.fromFirestore(doc))
+        .toList();
   }
 
   Stream<int> unreadNotificationsCountStream(String userId) {
@@ -329,15 +359,18 @@ class FirestoreService {
     return id;
   }
 
-  Future<void> markNotificationAsRead(String userId, String notificationId) async {
-    await _notificationsCollection(userId).doc(notificationId).update({'read': true});
+  Future<void> markNotificationAsRead(
+      String userId, String notificationId) async {
+    await _notificationsCollection(userId)
+        .doc(notificationId)
+        .update({'read': true});
   }
 
   Future<void> markAllNotificationsAsRead(String userId) async {
     final snapshot = await _notificationsCollection(userId)
         .where('read', isEqualTo: false)
         .get();
-    
+
     final batch = _firestore.batch();
     for (var doc in snapshot.docs) {
       batch.update(doc.reference, {'read': true});
@@ -351,31 +384,33 @@ class FirestoreService {
 
   // ========== Analytics / Reports ==========
 
-  Future<Map<String, dynamic>> getWorkerPerformance(String workerId, {
+  Future<Map<String, dynamic>> getWorkerPerformance(
+    String workerId, {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
     final tasks = await getTasks(assignedTo: workerId);
-    
+
     var filteredTasks = tasks;
     if (startDate != null) {
-      filteredTasks = filteredTasks.where((t) => 
-        t.createdAt.isAfter(startDate)
-      ).toList();
+      filteredTasks =
+          filteredTasks.where((t) => t.createdAt.isAfter(startDate)).toList();
     }
     if (endDate != null) {
-      filteredTasks = filteredTasks.where((t) => 
-        t.createdAt.isBefore(endDate)
-      ).toList();
+      filteredTasks =
+          filteredTasks.where((t) => t.createdAt.isBefore(endDate)).toList();
     }
-    
+
     final completed = filteredTasks.where((t) => t.isCompleted).length;
     final total = filteredTasks.length;
     final overdue = filteredTasks.where((t) => t.isOverdue).length;
-    final onTime = filteredTasks.where((t) => 
-      t.isCompleted && t.deadline != null && t.updatedAt.isBefore(t.deadline!)
-    ).length;
-    
+    final onTime = filteredTasks
+        .where((t) =>
+            t.isCompleted &&
+            t.deadline != null &&
+            t.updatedAt.isBefore(t.deadline!))
+        .length;
+
     return {
       'totalTasks': total,
       'completed': completed,
@@ -387,14 +422,15 @@ class FirestoreService {
     };
   }
 
-  Future<Map<String, dynamic>> getTeamStats({String? managerId, String? adminId}) async {
-    final tasks = managerId != null 
+  Future<Map<String, dynamic>> getTeamStats(
+      {String? managerId, String? adminId}) async {
+    final tasks = managerId != null
         ? await getTasks(assignedBy: managerId, adminId: adminId)
         : await getTasks(adminId: adminId);
     final workers = managerId != null
         ? await getWorkers(managerId: managerId, adminId: adminId)
         : await getWorkers(adminId: adminId);
-    
+
     return {
       'totalTasks': tasks.length,
       'totalWorkers': workers.length,
@@ -403,29 +439,29 @@ class FirestoreService {
       'inProgress': tasks.where((t) => t.isInProgress).length,
       'completed': tasks.where((t) => t.isCompleted).length,
       'overdue': tasks.where((t) => t.isOverdue).length,
-      'highPriority': tasks.where((t) => t.isHighPriority && !t.isCompleted).length,
+      'highPriority':
+          tasks.where((t) => t.isHighPriority && !t.isCompleted).length,
     };
   }
 
   // ========== Data Migration ==========
-  
+
   /// Migrates all users and tasks without adminId to the specified admin
   /// This is a one-time operation for existing data
   Future<Map<String, int>> migrateDataToAdmin(String adminId) async {
     int usersUpdated = 0;
     int tasksUpdated = 0;
-    
+
     // Migrate users (workers and managers) without adminId
     final usersSnapshot = await _usersCollection
-        .where('role', whereIn: ['worker', 'manager'])
-        .get();
-    
+        .where('role', whereIn: ['worker', 'manager']).get();
+
     final batch1 = _firestore.batch();
     for (final doc in usersSnapshot.docs) {
       final data = doc.data() as Map<String, dynamic>;
       if (data['adminId'] == null) {
         batch1.update(doc.reference, {'adminId': adminId});
-        
+
         // Also set managerId if not set (for workers)
         if (data['role'] == 'worker' && data['managerId'] == null) {
           batch1.update(doc.reference, {'managerId': adminId});
@@ -436,10 +472,10 @@ class FirestoreService {
     if (usersUpdated > 0) {
       await batch1.commit();
     }
-    
+
     // Migrate tasks without adminId
     final tasksSnapshot = await _tasksCollection.get();
-    
+
     final batch2 = _firestore.batch();
     for (final doc in tasksSnapshot.docs) {
       final data = doc.data() as Map<String, dynamic>;
@@ -451,12 +487,110 @@ class FirestoreService {
     if (tasksUpdated > 0) {
       await batch2.commit();
     }
-    
-    debugPrint('Migration complete: $usersUpdated users, $tasksUpdated tasks updated');
-    
+
+    debugPrint(
+        'Migration complete: $usersUpdated users, $tasksUpdated tasks updated');
+
     return {
       'usersUpdated': usersUpdated,
       'tasksUpdated': tasksUpdated,
+    };
+  }
+
+  // ========== Defect Operations ==========
+
+  Future<String> createDefect(DefectModel defect) async {
+    final id = _uuid.v4();
+    final defectWithId = defect.copyWith(id: id);
+    await _defectsCollection.doc(id).set(defectWithId.toFirestore());
+    return id;
+  }
+
+  Future<DefectModel?> getDefect(String defectId) async {
+    final doc = await _defectsCollection.doc(defectId).get();
+    if (doc.exists) {
+      return DefectModel.fromFirestore(doc);
+    }
+    return null;
+  }
+
+  Stream<DefectModel?> defectStream(String defectId) {
+    return _defectsCollection.doc(defectId).snapshots().map((doc) {
+      if (doc.exists) {
+        return DefectModel.fromFirestore(doc);
+      }
+      return null;
+    });
+  }
+
+  Future<List<DefectModel>> getDefectsByWorker(String workerId) async {
+    final snapshot = await _defectsCollection
+        .where('reportedBy', isEqualTo: workerId)
+        .orderBy('createdAt', descending: true)
+        .get();
+
+    return snapshot.docs.map((doc) => DefectModel.fromFirestore(doc)).toList();
+  }
+
+  Stream<List<DefectModel>> defectsByWorkerStream(String workerId) {
+    return _defectsCollection
+        .where('reportedBy', isEqualTo: workerId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => DefectModel.fromFirestore(doc))
+            .toList());
+  }
+
+  Future<List<DefectModel>> getDefectsForAdmin(String adminId) async {
+    final snapshot = await _defectsCollection
+        .where('adminId', isEqualTo: adminId)
+        .orderBy('createdAt', descending: true)
+        .get();
+
+    return snapshot.docs.map((doc) => DefectModel.fromFirestore(doc)).toList();
+  }
+
+  Stream<List<DefectModel>> defectsForAdminStream(String adminId) {
+    return _defectsCollection
+        .where('adminId', isEqualTo: adminId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => DefectModel.fromFirestore(doc))
+            .toList());
+  }
+
+  Future<void> updateDefectStatus(String defectId, String status,
+      {String? adminResponse}) async {
+    await _defectsCollection.doc(defectId).update({
+      'status': status,
+      'adminResponse': adminResponse,
+      'updatedAt': Timestamp.fromDate(DateTime.now()),
+    });
+  }
+
+  Future<void> deleteDefect(String defectId) async {
+    await _defectsCollection.doc(defectId).delete();
+  }
+
+  Future<Map<String, int>> getDefectStatusCounts(
+      {String? adminId, String? workerId}) async {
+    List<DefectModel> defects;
+
+    if (adminId != null) {
+      defects = await getDefectsForAdmin(adminId);
+    } else if (workerId != null) {
+      defects = await getDefectsByWorker(workerId);
+    } else {
+      return {'pending': 0, 'resolved': 0, 'rejected': 0, 'total': 0};
+    }
+
+    return {
+      'pending': defects.where((d) => d.isPending).length,
+      'resolved': defects.where((d) => d.isResolved).length,
+      'rejected': defects.where((d) => d.isRejected).length,
+      'total': defects.length,
     };
   }
 }
