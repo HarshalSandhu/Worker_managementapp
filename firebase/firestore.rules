@@ -8,11 +8,12 @@ service cloud.firestore {
     }
     
     function isAdmin() {
-      return isAuthenticated();
+      return isAuthenticated() && resource.data.role == 'admin';
     }
     
     function isManagerOrAdmin() {
-      return isAuthenticated();
+      return isAuthenticated() && 
+        resource.data.role in ['admin', 'manager'];
     }
     
     function isOwner(userId) {
@@ -31,14 +32,16 @@ service cloud.firestore {
     
     // Users collection
     match /users/{userId} {
-      // Anyone authenticated can read any user profile
+      // Anyone authenticated can read user profiles
       allow read: if isAuthenticated();
       
       // Users can update their own profile (limited fields)
-      allow update: if isOwner(userId);
+      allow update: if isOwner(userId) && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'fcmToken', 'profileImageUrl', 'pinHash', 'failedLoginAttempts', 'lockedUntil']);
       
-      // Only admins can create or delete users
+      // Only admins can create, delete, or fully update users
       allow create, delete: if isAdmin();
+      allow update: if isAdmin();
       
       // User's notifications subcollection
       match /notifications/{notificationId} {
