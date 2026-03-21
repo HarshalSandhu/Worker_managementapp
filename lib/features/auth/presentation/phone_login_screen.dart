@@ -6,7 +6,9 @@ import '../../../services/auth_service.dart';
 import '../../../core/theme/app_theme.dart';
 
 class PhoneLoginScreen extends StatefulWidget {
-  const PhoneLoginScreen({super.key});
+  final bool isWorker;
+
+  const PhoneLoginScreen({super.key, this.isWorker = false});
 
   @override
   State<PhoneLoginScreen> createState() => _PhoneLoginScreenState();
@@ -35,9 +37,10 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
 
     final authService = context.read<AuthService>();
     final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final phoneNumber = '${_countryCodeController.text}${_phoneController.text}';
+    final phoneNumber =
+        '${_countryCodeController.text}${_phoneController.text}';
     final pin = _pinController.text;
-    
+
     final success = await authService.loginWithPhoneAndPin(phoneNumber, pin);
 
     if (mounted) {
@@ -60,9 +63,9 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/login'),
+          onPressed: () => context.go(widget.isWorker ? '/worker' : '/login'),
         ),
-        title: const Text('Worker Login'),
+        title: const Text('Phone Login'),
       ),
       body: SafeArea(
         child: Center(

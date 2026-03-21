@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/phone_login_screen.dart';
+import '../features/auth/presentation/worker_login_screen.dart';
 import '../features/tasks/presentation/worker_dashboard_screen.dart';
 import '../features/tasks/presentation/manager_dashboard_screen.dart';
 import '../features/tasks/presentation/admin_dashboard_screen.dart';
@@ -28,27 +29,28 @@ class AppRouter {
         final isLoading = authService.isLoading;
         final currentUser = authService.currentUserModel;
         final currentPath = state.matchedLocation;
-        
-        final isAuthRoute = currentPath == '/login' ||
-            currentPath == '/phone-login';
-        
+
+        final isAuthRoute =
+            currentPath == '/login' || currentPath == '/phone-login';
+
         final isSplashRoute = currentPath == '/';
-        
-        debugPrint('Router: path=$currentPath, isLoggedIn=$isLoggedIn, isLoading=$isLoading');
-        
+
+        debugPrint(
+            'Router: path=$currentPath, isLoggedIn=$isLoggedIn, isLoading=$isLoading');
+
         // Still loading - stay where we are (don't redirect)
         if (isLoading) {
           debugPrint('Router: isLoading, returning null');
           return null;
         }
-        
+
         // Not logged in - go to login (unless already on auth route)
         if (!isLoggedIn) {
           final result = isAuthRoute ? null : '/login';
           debugPrint('Router: !isLoggedIn, returning $result');
           return result;
         }
-        
+
         // Logged in - redirect away from auth routes and splash
         if (isLoggedIn && (isAuthRoute || isSplashRoute)) {
           if (currentUser != null) {
@@ -63,7 +65,7 @@ class AppRouter {
           }
           return '/worker-dashboard';
         }
-        
+
         return null;
       },
       routes: [
@@ -78,6 +80,14 @@ class AppRouter {
         GoRoute(
           path: '/phone-login',
           builder: (context, state) => const PhoneLoginScreen(),
+        ),
+        GoRoute(
+          path: '/worker',
+          builder: (context, state) => const WorkerLoginScreen(),
+        ),
+        GoRoute(
+          path: '/worker-phone-login',
+          builder: (context, state) => const PhoneLoginScreen(isWorker: true),
         ),
         GoRoute(
           path: '/worker-dashboard',
