@@ -18,6 +18,9 @@ class AuthService extends ChangeNotifier {
   String? _verificationId;
   int? _resendToken;
   bool _isVerifyingPhone = false;
+  
+  // Real-time listener for user document changes
+  StreamSubscription<DocumentSnapshot>? _userDocSubscription;
 
   User? get firebaseUser => _firebaseUser;
   UserModel? get currentUserModel => _currentUserModel;
@@ -39,13 +42,54 @@ class AuthService extends ChangeNotifier {
     _auth.authStateChanges().listen((User? user) async {
       _firebaseUser = user;
       if (user != null) {
-        await _fetchUserModel(user.uid);
+        // Start real-time listener for user document
+        _startUserDocListener(user.uid);
       } else {
+        // Cancel listener and clear user data on logout
+        _stopUserDocListener();
         _currentUserModel = null;
       }
       _isLoading = false;
       notifyListeners();
     });
+  }
+
+  // Start listening to user document changes in real-time
+  void _startUserDocListener(String uid) {
+    // Cancel any existing listener
+    _stopUserDocListener();
+    
+    _userDocSubscription = _firestore
+        .collection(AppConstants.usersCollection)
+        .doc(uid)
+        .snapshots()
+        .listen(
+          (doc) {
+            if (doc.exists) {
+              final newUserModel = UserModel.fromFirestore(doc);
+              // Only notify if data actually changed
+              if (_currentUserModel?.subscriptionPlan != newUserModel.subscriptionPlan ||
+                  _currentUserModel?.status != newUserModel.status ||
+                  _currentUserModel?.name != newUserModel.name) {
+                debugPrint('User data updated: subscriptionPlan=${newUserModel.subscriptionPlan}');
+              }
+              _currentUserModel = newUserModel;
+              notifyListeners();
+            } else {
+              _currentUserModel = null;
+              notifyListeners();
+            }
+          },
+          onError: (e) {
+            debugPrint('Error listening to user document: $e');
+          },
+        );
+  }
+
+  // Stop listening to user document changes
+  void _stopUserDocListener() {
+    _userDocSubscription?.cancel();
+    _userDocSubscription = null;
   }
 
   Future<void> _fetchUserModel(String uid) async {
@@ -395,6 +439,9 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Stop listening to user document changes
+      _stopUserDocListener();
+      
       await _auth.signOut();
       _firebaseUser = null;
       _currentUserModel = null;

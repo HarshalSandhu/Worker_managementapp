@@ -7,6 +7,11 @@ service firebase.storage {
       return request.auth != null;
     }
     
+    function isAdmin() {
+      return request.auth != null && 
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
     function isValidFileSize(maxSizeMB) {
       return request.resource.size < maxSizeMB * 1024 * 1024;
     }
@@ -22,6 +27,11 @@ service firebase.storage {
              request.resource.contentType.matches('application/.*sheet.*');
     }
     
+    // ADMIN HAS FULL ACCESS TO ALL STORAGE
+    match /{allPaths=**} {
+      allow read, write: if isAdmin();
+    }
+    
     // Task attachments
     match /tasks/{taskId}/attachments/{fileName} {
       // Authenticated users can read
@@ -32,9 +42,9 @@ service firebase.storage {
                        isValidDocumentType() && 
                        isValidFileSize(10);
       
-      // Only allow delete (no updates)
+      // Admins or authenticated users can delete
       allow delete: if isAuthenticated();
-      allow update: if false;
+      allow update: if isAdmin();
     }
     
     // Profile images
@@ -42,15 +52,15 @@ service firebase.storage {
       // Anyone can read profile images
       allow read: if true;
       
-      // Only the owner can upload their profile image
-      allow create, update: if isAuthenticated() && 
+      // Owner or admin can upload profile images
+      allow create, update: if (isAuthenticated() && 
                                fileName.split('.')[0] == request.auth.uid &&
                                isValidImageType() && 
-                               isValidFileSize(5);
+                               isValidFileSize(5)) || isAdmin();
       
-      // Only the owner can delete their profile image
-      allow delete: if isAuthenticated() && 
-                       fileName.split('.')[0] == request.auth.uid;
+      // Owner or admin can delete profile images
+      allow delete: if (isAuthenticated() && 
+                       fileName.split('.')[0] == request.auth.uid) || isAdmin();
     }
   }
 }

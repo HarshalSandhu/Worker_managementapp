@@ -16,6 +16,10 @@ class NotificationService {
   String? get fcmToken => _fcmToken;
 
   Future<void> initialize() async {
+    if (kIsWeb) {
+      debugPrint('Notifications not initialized on web');
+      return;
+    }
     await _requestPermissions();
     await _initializeLocalNotifications();
     await _configureFCM();
@@ -24,21 +28,30 @@ class NotificationService {
   }
 
   Future<void> _requestPermissions() async {
-    final settings = await _messaging.requestPermission(
-      alert: true,
-      announcement: false,
-      badge: true,
-      carPlay: false,
-      criticalAlert: false,
-      provisional: false,
-      sound: true,
-    );
+    if (kIsWeb) return;
+    try {
+      final settings = await _messaging.requestPermission(
+        alert: true,
+        announcement: false,
+        badge: true,
+        carPlay: false,
+        criticalAlert: false,
+        provisional: false,
+        sound: true,
+      );
 
-    debugPrint('Notification permission status: ${settings.authorizationStatus}');
+      debugPrint(
+          'Notification permission status: ${settings.authorizationStatus}');
+    } catch (e) {
+      debugPrint('Notification permission error: $e');
+    }
   }
 
   Future<void> _initializeLocalNotifications() async {
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    if (kIsWeb) return;
+
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -70,19 +83,24 @@ class NotificationService {
   }
 
   Future<void> _configureFCM() async {
-    FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+    if (kIsWeb) return;
+    try {
+      FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 
-    FirebaseMessaging.onMessageOpenedApp.listen(_handleBackgroundMessageTap);
+      FirebaseMessaging.onMessageOpenedApp.listen(_handleBackgroundMessageTap);
 
-    final initialMessage = await _messaging.getInitialMessage();
-    if (initialMessage != null) {
-      _handleBackgroundMessageTap(initialMessage);
+      final initialMessage = await _messaging.getInitialMessage();
+      if (initialMessage != null) {
+        _handleBackgroundMessageTap(initialMessage);
+      }
+
+      _messaging.onTokenRefresh.listen((newToken) {
+        _fcmToken = newToken;
+        debugPrint('FCM Token refreshed: $newToken');
+      });
+    } catch (e) {
+      debugPrint('FCM configuration error: $e');
     }
-
-    _messaging.onTokenRefresh.listen((newToken) {
-      _fcmToken = newToken;
-      debugPrint('FCM Token refreshed: $newToken');
-    });
   }
 
   void _handleForegroundMessage(RemoteMessage message) {

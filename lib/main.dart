@@ -12,13 +12,13 @@ import 'services/subscription_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  
-  await NotificationService.instance.initialize();
-  
+
+  NotificationService.instance.initialize();
+
   runApp(
     MultiProvider(
       providers: [

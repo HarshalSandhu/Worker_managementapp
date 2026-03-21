@@ -31,6 +31,11 @@ service cloud.firestore {
         get(/databases/$(database)/documents/tasks/$(taskId)).data.assignedBy == request.auth.uid;
     }
     
+    // ADMIN HAS FULL ACCESS TO EVERYTHING
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+    
     // Users collection
     match /users/{userId} {
       // Anyone authenticated can read user profiles
@@ -38,7 +43,7 @@ service cloud.firestore {
       
       // Users can update their own profile (limited fields)
       allow update: if isOwner(userId) && 
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'fcmToken', 'profileImageUrl']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'fcmToken', 'profileImageUrl', 'pinHash', 'failedLoginAttempts', 'lockedUntil']);
       
       // Only admins can create, delete, or fully update users
       allow create, delete: if isAdmin();
@@ -59,13 +64,13 @@ service cloud.firestore {
       allow create: if isManagerOrAdmin();
       
       // Task can be updated by:
-      // - Admin
+      // - Admin (full access)
       // - Manager who created it
-      // - Assigned worker (limited to status field)
+      // - Assigned worker (limited to status and request fields)
       allow update: if isAdmin() || 
         isAssignedManager(taskId) ||
         (isAssignedWorker(taskId) && 
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'requestedStatus', 'requestReason', 'requestedBy', 'requestedByName', 'requestedAt']));
       
       // Only admins and the creating manager can delete
       allow delete: if isAdmin() || isAssignedManager(taskId);
@@ -83,8 +88,17 @@ service cloud.firestore {
         allow delete: if isAdmin() || 
           resource.data.userId == request.auth.uid;
         
-        // No editing comments
-        allow update: if false;
+        // Admins can edit comments
+        allow update: if isAdmin();
+      }
+    }
+    
+    // Conversations collection (for chat)
+    match /conversations/{conversationId} {
+      allow read, write: if isAuthenticated();
+      
+      match /messages/{messageId} {
+        allow read, write: if isAuthenticated();
       }
     }
   }
