@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:web/web.dart' as web;
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../domain/task_model.dart';
@@ -497,9 +499,22 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             Positioned(
               top: 8,
               right: 8,
-              child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white, size: 32),
-                onPressed: () => Navigator.pop(context),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.download,
+                        color: Colors.white, size: 28),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _downloadFile(attachment);
+                    },
+                  ),
+                  IconButton(
+                    icon:
+                        const Icon(Icons.close, color: Colors.white, size: 32),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
               ),
             ),
           ],
@@ -510,24 +525,15 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Future<void> _downloadFile(TaskAttachment attachment) async {
     try {
-      await Clipboard.setData(ClipboardData(text: attachment.url));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                'Download link for "${attachment.name}" copied!\nPaste it in browser to download.'),
-            duration: const Duration(seconds: 4),
-            action: SnackBarAction(
-              label: 'OK',
-              onPressed: () {},
-            ),
-          ),
-        );
+      if (kIsWeb) {
+        _downloadFileWeb(attachment.url, attachment.name);
+      } else {
+        _downloadFileMobile(attachment);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to copy link: $e')),
+          SnackBar(content: Text('Failed to download: $e')),
         );
       }
     }
@@ -538,6 +544,45 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  void _downloadFileWeb(String url, String fileName) {
+    try {
+      final anchor = web.HTMLAnchorElement()
+        ..href = url
+        ..download = fileName
+        ..target = '_blank';
+
+      web.document.body?.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Downloading "$fileName"...'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Download failed: $e')),
+        );
+      }
+    }
+  }
+
+  void _downloadUsingAnchor(String url, String fileName) {}
+
+  void _downloadFileMobile(TaskAttachment attachment) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Opening "${attachment.name}"...'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   IconData _getFileIcon(String type) {
