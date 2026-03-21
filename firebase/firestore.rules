@@ -7,18 +7,26 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function isAdmin() {
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isCurrentUserAdmin() {
       return isAuthenticated() && 
-        resource.data.role == 'admin';
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    function isCurrentUserManagerOrAdmin() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'manager'];
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && resource.data.role == 'admin';
     }
     
     function isManagerOrAdmin() {
-      return isAuthenticated() && 
-        resource.data.role in ['admin', 'manager'];
-    }
-    
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isAuthenticated() && resource.data.role in ['admin', 'manager'];
     }
     
     function isAssignedWorker(taskId) {
@@ -45,20 +53,20 @@ service cloud.firestore {
     // Tasks collection
     match /tasks/{taskId} {
       allow read: if isAuthenticated();
-      allow create: if isManagerOrAdmin();
-      allow update: if isAdmin() || 
+      allow create: if isCurrentUserManagerOrAdmin();
+      allow update: if isCurrentUserAdmin() || 
         isAssignedManager(taskId) ||
         (isAssignedWorker(taskId) && 
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'requestedStatus', 'requestReason', 'requestedBy', 'requestedByName', 'requestedAt']));
-      allow delete: if isAdmin() || isAssignedManager(taskId);
+      allow delete: if isCurrentUserAdmin() || isAssignedManager(taskId);
       
       match /comments/{commentId} {
         allow read: if isAuthenticated();
         allow create: if isAuthenticated() && 
           request.resource.data.userId == request.auth.uid;
-        allow delete: if isAdmin() || 
+        allow delete: if isCurrentUserAdmin() || 
           resource.data.userId == request.auth.uid;
-        allow update: if isAdmin();
+        allow update: if isCurrentUserAdmin();
       }
     }
     
@@ -75,7 +83,7 @@ service cloud.firestore {
     match /defects/{defectId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow update, delete: if isCurrentUserAdmin();
     }
   }
 }
