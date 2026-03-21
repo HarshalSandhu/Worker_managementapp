@@ -26,7 +26,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  
+
   String _selectedPriority = 'medium';
   int _priorityOrder = 0;
   String? _selectedWorkerId;
@@ -58,13 +58,15 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
     if (user != null && (user.isAdmin || user.isManager)) {
       final adminId = user.isAdmin ? user.uid : user.adminId;
-      final tasks = await firestoreService.getTasks(assignedBy: user.uid, adminId: adminId);
+      final tasks = await firestoreService.getTasks(
+          assignedBy: user.uid, adminId: adminId);
       final maxTasks = user.subscriptionFeatures.maxTasks;
 
       if (maxTasks != -1 && tasks.length >= maxTasks) {
         setState(() {
           _limitExceeded = true;
-          _limitMessage = 'Your ${user.subscriptionInfo.name} plan allows up to $maxTasks tasks. You currently have ${tasks.length} tasks.';
+          _limitMessage =
+              'Your ${user.subscriptionInfo.name} plan allows up to $maxTasks tasks. You currently have ${tasks.length} tasks.';
         });
       }
     }
@@ -72,9 +74,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   Future<void> _loadExistingTask() async {
     setState(() => _isLoading = true);
-    
+
     final task = await context.read<FirestoreService>().getTask(widget.taskId!);
-    
+
     if (task != null) {
       _existingTask = task;
       _titleController.text = task.title;
@@ -85,7 +87,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       _selectedDeadline = task.deadline;
       _existingAttachments = List.from(task.attachments);
     }
-    
+
     if (mounted) {
       setState(() => _isLoading = false);
     }
@@ -120,38 +122,38 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           : _limitExceeded
               ? _buildLimitExceededView()
               : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: isWideScreen ? 700 : double.infinity,
-                  ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTitleField(),
-                        const SizedBox(height: 20),
-                        _buildDescriptionField(),
-                        const SizedBox(height: 20),
-                        _buildWorkerDropdown(),
-                        const SizedBox(height: 20),
-                        _buildPrioritySelector(),
-                        const SizedBox(height: 20),
-                        _buildPriorityOrderSelector(),
-                        const SizedBox(height: 20),
-                        _buildDeadlinePicker(),
-                        const SizedBox(height: 20),
-                        _buildAttachmentsSection(),
-                        const SizedBox(height: 32),
-                        _buildSubmitButton(),
-                      ],
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: isWideScreen ? 700 : double.infinity,
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildTitleField(),
+                            const SizedBox(height: 20),
+                            _buildDescriptionField(),
+                            const SizedBox(height: 20),
+                            _buildWorkerDropdown(),
+                            const SizedBox(height: 20),
+                            _buildPrioritySelector(),
+                            const SizedBox(height: 20),
+                            _buildPriorityOrderSelector(),
+                            const SizedBox(height: 20),
+                            _buildDeadlinePicker(),
+                            const SizedBox(height: 20),
+                            _buildAttachmentsSection(),
+                            const SizedBox(height: 32),
+                            _buildSubmitButton(),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
     );
   }
 
@@ -197,7 +199,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               icon: const Icon(Icons.upgrade),
               label: const Text('Upgrade Plan'),
               style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               ),
             ),
             const SizedBox(height: 16),
@@ -225,7 +228,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           decoration: const InputDecoration(
             hintText: 'Enter task title',
           ),
-          validator: (value) => ValidationHelpers.validateRequired(value, 'Title'),
+          validator: (value) =>
+              ValidationHelpers.validateRequired(value, 'Title'),
         ),
       ],
     );
@@ -257,7 +261,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     final firestoreService = context.read<FirestoreService>();
     final currentUser = authService.currentUserModel;
     final managerId = currentUser?.uid;
-    final adminId = currentUser?.isAdmin == true ? currentUser?.uid : currentUser?.adminId;
+    final adminId =
+        currentUser?.isAdmin == true ? currentUser?.uid : currentUser?.adminId;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,7 +273,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
         ),
         const SizedBox(height: 8),
         StreamBuilder<List<UserModel>>(
-          stream: firestoreService.workersStream(managerId: currentUser?.isManager == true ? managerId : null, adminId: adminId),
+          stream: firestoreService.workersStream(
+              managerId: currentUser?.isManager == true ? managerId : null,
+              adminId: adminId),
           builder: (context, snapshot) {
             final workers = snapshot.data ?? [];
 
@@ -284,9 +291,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     children: [
                       CircleAvatar(
                         radius: 14,
-                        backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+                        backgroundColor:
+                            AppTheme.primaryColor.withValues(alpha: 0.2),
                         child: Text(
-                          worker.name.isNotEmpty ? worker.name[0].toUpperCase() : 'W',
+                          worker.name.isNotEmpty
+                              ? worker.name[0].toUpperCase()
+                              : 'W',
                           style: const TextStyle(
                             color: AppTheme.primaryColor,
                             fontSize: 12,
@@ -354,7 +364,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                       color: isSelected ? color : color.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isSelected ? color : color.withValues(alpha: 0.3),
+                        color:
+                            isSelected ? color : color.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Column(
@@ -399,7 +410,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
             ),
             const SizedBox(width: 8),
             Tooltip(
-              message: 'Tasks with the same priority level will be sorted by this order.\nLower numbers appear first (1 = highest priority within the level).',
+              message:
+                  'Tasks with the same priority level will be sorted by this order.\nLower numbers appear first (1 = highest priority within the level).',
               child: Icon(
                 Icons.help_outline,
                 size: 18,
@@ -435,12 +447,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: _priorityOrder > 0 
+                color: _priorityOrder > 0
                     ? AppTheme.primaryColor.withValues(alpha: 0.1)
                     : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: _priorityOrder > 0 
+                  color: _priorityOrder > 0
                       ? AppTheme.primaryColor.withValues(alpha: 0.3)
                       : Colors.grey.shade300,
                 ),
@@ -450,7 +462,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: _priorityOrder > 0 
+                  color: _priorityOrder > 0
                       ? AppTheme.primaryColor
                       : Colors.grey.shade600,
                 ),
@@ -516,7 +528,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   Future<void> _pickDeadline() async {
     final date = await showDatePicker(
       context: context,
-      initialDate: _selectedDeadline ?? DateTime.now().add(const Duration(days: 1)),
+      initialDate:
+          _selectedDeadline ?? DateTime.now().add(const Duration(days: 1)),
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
@@ -545,7 +558,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   Widget _buildAttachmentsSection() {
     final storageService = context.read<StorageService>();
-    
+
     if (!storageService.isStorageEnabled) {
       return Container(
         width: double.infinity,
@@ -569,7 +582,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
         ),
       );
     }
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -660,7 +673,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
             ),
             child: Column(
               children: [
-                Icon(Icons.cloud_upload_outlined, size: 48, color: Colors.grey.shade400),
+                Icon(Icons.cloud_upload_outlined,
+                    size: 48, color: Colors.grey.shade400),
                 const SizedBox(height: 8),
                 Text(
                   'No attachments',
@@ -698,6 +712,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       type: FileType.custom,
       allowedExtensions: AppConstants.allowedFileExtensions,
       allowMultiple: true,
+      withData: true,
     );
 
     if (result != null) {
@@ -735,61 +750,104 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       final authService = context.read<AuthService>();
       final firestoreService = context.read<FirestoreService>();
       final storageService = context.read<StorageService>();
-      
-      final currentUser = authService.currentUserModel!;
-      final adminId = currentUser.isAdmin ? currentUser.uid : currentUser.adminId;
-      
-      debugPrint('CreateTask: currentUser.uid = ${currentUser.uid}');
-      debugPrint('CreateTask: currentUser.isAdmin = ${currentUser.isAdmin}');
-      debugPrint('CreateTask: adminId being set = $adminId');
-      
-      final selectedWorker = await firestoreService.getUser(_selectedWorkerId!);
-      
-      List<TaskAttachment> attachments = List.from(_existingAttachments);
-      
-      if (_selectedFiles.isNotEmpty) {
-        final taskId = _isEditMode ? widget.taskId! : DateTime.now().millisecondsSinceEpoch.toString();
-        final uploadedAttachments = await storageService.uploadTaskAttachments(
-          taskId,
-          _selectedFiles,
-        );
-        attachments.addAll(uploadedAttachments);
-      }
 
-      final task = TaskModel(
-        id: _isEditMode ? widget.taskId! : '',
-        title: _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
-        assignedTo: _selectedWorkerId!,
-        assignedToName: selectedWorker?.name,
-        assignedBy: currentUser.uid,
-        assignedByName: currentUser.name,
-        adminId: _isEditMode ? _existingTask?.adminId : adminId,
-        status: _existingTask?.status ?? 'pending',
-        priority: _selectedPriority,
-        priorityOrder: _priorityOrder,
-        deadline: _selectedDeadline,
-        attachments: attachments,
-        createdAt: _existingTask?.createdAt ?? DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
+      final currentUser = authService.currentUserModel!;
+      final adminId =
+          currentUser.isAdmin ? currentUser.uid : currentUser.adminId;
+
+      final selectedWorker = await firestoreService.getUser(_selectedWorkerId!);
 
       if (_isEditMode) {
-        await firestoreService.updateTask(task.id, task.toFirestore());
-      } else {
-        await firestoreService.createTask(task);
-      }
+        List<TaskAttachment> attachments = List.from(_existingAttachments);
 
-      if (mounted) {
-        UiHelpers.showSnackBar(
-          context,
-          _isEditMode ? 'Task updated successfully' : 'Task created successfully',
+        if (_selectedFiles.isNotEmpty) {
+          final uploadResult = await storageService.uploadTaskAttachments(
+            widget.taskId!,
+            _selectedFiles,
+          );
+          if (uploadResult.errorMessage != null && mounted) {
+            UiHelpers.showSnackBar(context, uploadResult.errorMessage!,
+                isError: true);
+          }
+          attachments.addAll(uploadResult.attachments);
+        }
+
+        final task = TaskModel(
+          id: widget.taskId!,
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          assignedTo: _selectedWorkerId!,
+          assignedToName: selectedWorker?.name,
+          assignedBy: currentUser.uid,
+          assignedByName: currentUser.name,
+          adminId: _existingTask?.adminId,
+          status: _existingTask?.status ?? 'pending',
+          priority: _selectedPriority,
+          priorityOrder: _priorityOrder,
+          deadline: _selectedDeadline,
+          attachments: attachments,
+          createdAt: _existingTask?.createdAt ?? DateTime.now(),
+          updatedAt: DateTime.now(),
         );
-        context.pop();
+
+        await firestoreService.updateTask(task.id, task.toFirestore());
+
+        if (mounted) {
+          UiHelpers.showSnackBar(context, 'Task updated successfully');
+          context.pop();
+        }
+      } else {
+        final task = TaskModel(
+          id: '',
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          assignedTo: _selectedWorkerId!,
+          assignedToName: selectedWorker?.name,
+          assignedBy: currentUser.uid,
+          assignedByName: currentUser.name,
+          adminId: adminId,
+          status: 'pending',
+          priority: _selectedPriority,
+          priorityOrder: _priorityOrder,
+          deadline: _selectedDeadline,
+          attachments: [],
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+
+        final taskId = await firestoreService.createTask(task);
+
+        if (_selectedFiles.isNotEmpty) {
+          final uploadResult = await storageService.uploadTaskAttachments(
+            taskId,
+            _selectedFiles,
+          );
+
+          if (uploadResult.errorMessage != null && mounted) {
+            UiHelpers.showSnackBar(context, uploadResult.errorMessage!,
+                isError: true);
+          }
+
+          if (uploadResult.attachments.isNotEmpty) {
+            final existingAttachments =
+                List<TaskAttachment>.from(_existingAttachments);
+            existingAttachments.addAll(uploadResult.attachments);
+            await firestoreService.updateTask(taskId, {
+              'attachments': existingAttachments.map((a) => a.toMap()).toList(),
+            });
+          }
+        }
+
+        if (mounted) {
+          UiHelpers.showSnackBar(
+              context, 'Task created successfully with attachments');
+          context.pop();
+        }
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to save task: $e', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to save task: $e',
+            isError: true);
       }
     }
 
@@ -817,7 +875,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
         }
       } catch (e) {
         if (mounted) {
-          UiHelpers.showSnackBar(context, 'Failed to delete task', isError: true);
+          UiHelpers.showSnackBar(context, 'Failed to delete task',
+              isError: true);
           setState(() => _isLoading = false);
         }
       }

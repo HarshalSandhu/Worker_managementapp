@@ -2,7 +2,6 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
-    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -16,51 +15,33 @@ service firebase.storage {
       return request.resource.size < maxSizeMB * 1024 * 1024;
     }
     
-    function isValidImageType() {
-      return request.resource.contentType.matches('image/.*');
-    }
-    
-    function isValidDocumentType() {
+    function isValidFileType() {
       return request.resource.contentType.matches('image/.*') ||
              request.resource.contentType == 'application/pdf' ||
              request.resource.contentType.matches('application/.*document.*') ||
-             request.resource.contentType.matches('application/.*sheet.*');
+             request.resource.contentType.matches('application/.*sheet.*') ||
+             request.resource.contentType.matches('application/.*presentation.*') ||
+             request.resource.contentType.matches('text/.*') ||
+             request.resource.contentType.matches('application/.*archive.*') ||
+             request.resource.contentType == 'application/octet-stream';
     }
     
-    // ADMIN HAS FULL ACCESS TO ALL STORAGE
-    match /{allPaths=**} {
-      allow read, write: if isAdmin();
-    }
-    
-    // Task attachments
-    match /tasks/{taskId}/attachments/{fileName} {
-      // Authenticated users can read
+    // Task attachments - files in /tasks/{taskId}/{fileName}
+    match /tasks/{taskId}/{fileName} {
       allow read: if isAuthenticated();
-      
-      // Authenticated users can upload valid files up to 10MB
-      allow create: if isAuthenticated() && 
-                       isValidDocumentType() && 
-                       isValidFileSize(10);
-      
-      // Admins or authenticated users can delete
+      allow create: if isAuthenticated() && isValidFileType() && isValidFileSize(10);
       allow delete: if isAuthenticated();
-      allow update: if isAdmin();
+      allow update: if isAuthenticated();
     }
     
     // Profile images
-    match /profiles/{fileName} {
-      // Anyone can read profile images
+    match /profiles/{userId}/{fileName} {
       allow read: if true;
-      
-      // Owner or admin can upload profile images
-      allow create, update: if (isAuthenticated() && 
-                               fileName.split('.')[0] == request.auth.uid &&
-                               isValidImageType() && 
-                               isValidFileSize(5)) || isAdmin();
-      
-      // Owner or admin can delete profile images
-      allow delete: if (isAuthenticated() && 
-                       fileName.split('.')[0] == request.auth.uid) || isAdmin();
+      allow create, update: if isAuthenticated() && 
+                               request.auth.uid == userId && 
+                               request.resource.contentType.matches('image/.*') && 
+                               isValidFileSize(5);
+      allow delete: if isAuthenticated() && request.auth.uid == userId;
     }
   }
 }

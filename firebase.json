@@ -1,4 +1,7 @@
 {
+  "storage": {
+    "rules": "firebase/storage.rules"
+  },
   "hosting": {
     "public": "build/web",
     "ignore": [
