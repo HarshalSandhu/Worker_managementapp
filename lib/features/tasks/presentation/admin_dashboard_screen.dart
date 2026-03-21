@@ -735,7 +735,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
             _buildQuickAction(
               Icons.warning,
-              'View Defects',
+              'View Tickets',
               () => context.push('/defects'),
             ),
             const Divider(),

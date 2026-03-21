@@ -18,14 +18,14 @@ class AdminDefectsScreen extends StatelessWidget {
 
     if (adminId == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Defects')),
+        appBar: AppBar(title: const Text('Tickets')),
         body: const Center(child: Text('Unauthorized')),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Defect Reports'),
+        title: const Text('Ticket Reports'),
         backgroundColor: Colors.orange,
         foregroundColor: Colors.white,
       ),
@@ -50,7 +50,7 @@ class AdminDefectsScreen extends StatelessWidget {
                   Icon(Icons.check_circle_outline,
                       size: 64, color: Colors.green),
                   SizedBox(height: 16),
-                  Text('No defect reports', style: TextStyle(fontSize: 18)),
+                  Text('No ticket reports', style: TextStyle(fontSize: 18)),
                 ],
               ),
             );

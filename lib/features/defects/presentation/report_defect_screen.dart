@@ -132,14 +132,14 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Defect reported successfully')),
+          const SnackBar(content: Text('Ticket raised successfully')),
         );
         context.pop();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to report defect: $e')),
+          SnackBar(content: Text('Failed to raise ticket: $e')),
         );
       }
     } finally {
@@ -153,7 +153,7 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Report Defect'),
+        title: const Text('Raise Ticket'),
         backgroundColor: Colors.orange,
         foregroundColor: Colors.white,
       ),
@@ -179,7 +179,7 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Select a task if this defect is related to one',
+                        'Select a task if this ticket is related to one',
                         style: TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                       const SizedBox(height: 12),
@@ -233,7 +233,7 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
                         controller: _descriptionController,
                         maxLines: 4,
                         decoration: const InputDecoration(
-                          hintText: 'Describe the defect...',
+                          hintText: 'Describe the issue...',
                           border: OutlineInputBorder(),
                         ),
                         validator: (value) {
@@ -358,7 +358,7 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
                         ),
                       )
                     : const Text(
-                        'Submit Defect Report',
+                        'Submit Ticket',
                         style: TextStyle(fontSize: 16),
                       ),
               ),

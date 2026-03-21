@@ -17,7 +17,7 @@ class WorkerDefectsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Defect Reports'),
+        title: const Text('My Tickets'),
         backgroundColor: Colors.orange,
         foregroundColor: Colors.white,
       ),
@@ -41,10 +41,10 @@ class WorkerDefectsScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.report_off, size: 64, color: Colors.grey),
                   SizedBox(height: 16),
-                  Text('No defect reports', style: TextStyle(fontSize: 18)),
+                  Text('No tickets raised', style: TextStyle(fontSize: 18)),
                   SizedBox(height: 8),
                   Text(
-                    'Tap + to report a defect',
+                    'Tap + to raise a ticket',
                     style: TextStyle(color: Colors.grey),
                   ),
                 ],

@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/helpers.dart';
 import '../../chat/domain/conversation_model.dart';
 import '../../auth/domain/user_model.dart';
+import '../../defects/domain/defect_model.dart';
 
 class WorkerDashboardScreen extends StatefulWidget {
   const WorkerDashboardScreen({super.key});
@@ -68,8 +69,10 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         title: Text(_selectedIndex == 0
             ? 'My Tasks'
             : _selectedIndex == 1
-                ? 'Messages'
-                : 'Profile'),
+                ? 'My Tickets'
+                : _selectedIndex == 2
+                    ? 'Messages'
+                    : 'Profile'),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
@@ -111,6 +114,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         index: _selectedIndex,
         children: [
           _buildTasksView(),
+          _buildTicketsView(),
           _buildMessagesView(),
           _buildProfileView(),
         ],
@@ -119,7 +123,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
       floatingActionButton: FloatingActionButton(
         onPressed: () => context.push('/report-defect'),
         backgroundColor: Colors.orange,
-        child: const Icon(Icons.warning, color: Colors.white),
+        tooltip: 'Raise Ticket',
+        child: const Icon(Icons.add_alert, color: Colors.white),
       ),
     );
   }
@@ -451,6 +456,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           selectedIcon: Icon(Icons.task),
           label: 'Tasks',
         ),
+        const NavigationDestination(
+          icon: Icon(Icons.confirmation_number_outlined),
+          selectedIcon: Icon(Icons.confirmation_number),
+          label: 'Tickets',
+        ),
         NavigationDestination(
           icon: Badge(
             isLabelVisible: _unreadMessageCount > 0,
@@ -466,6 +476,121 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           label: 'Profile',
         ),
       ],
+    );
+  }
+
+  Widget _buildTicketsView() {
+    final authService = context.watch<AuthService>();
+    final firestoreService = context.read<FirestoreService>();
+    final currentUser = authService.currentUserModel;
+
+    if (currentUser == null) {
+      return const Center(child: Text('User not found'));
+    }
+
+    return StreamBuilder<List<DefectModel>>(
+      stream: firestoreService.defectsByWorkerStream(currentUser.uid),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingWidget(message: 'Loading tickets...');
+        }
+
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        final tickets = snapshot.data ?? [];
+
+        if (tickets.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.confirmation_number_outlined,
+                    size: 64, color: Colors.grey[400]),
+                const SizedBox(height: 16),
+                Text('No tickets raised',
+                    style: TextStyle(fontSize: 18, color: Colors.grey[600])),
+                const SizedBox(height: 8),
+                Text('Tap + to raise a ticket',
+                    style: TextStyle(color: Colors.grey[500])),
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: tickets.length,
+          itemBuilder: (context, index) {
+            final ticket = tickets[index];
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: ticket.isPending
+                      ? Colors.orange
+                      : ticket.isResolved
+                          ? Colors.green
+                          : Colors.red,
+                  child: Icon(
+                    ticket.isPending
+                        ? Icons.pending
+                        : ticket.isResolved
+                            ? Icons.check_circle
+                            : Icons.cancel,
+                    color: Colors.white,
+                  ),
+                ),
+                title: Text(
+                  ticket.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (ticket.taskTitle != null)
+                      Text('Task: ${ticket.taskTitle}',
+                          style: const TextStyle(fontSize: 12)),
+                    Text(
+                      DateHelpers.formatDate(ticket.createdAt),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: ticket.isPending
+                            ? Colors.orange.withOpacity(0.1)
+                            : ticket.isResolved
+                                ? Colors.green.withOpacity(0.1)
+                                : Colors.red.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        ticket.status.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: ticket.isPending
+                              ? Colors.orange
+                              : ticket.isResolved
+                                  ? Colors.green
+                                  : Colors.red,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/defect/${ticket.id}'),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

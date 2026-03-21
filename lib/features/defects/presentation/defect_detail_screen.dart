@@ -47,7 +47,7 @@ class _DefectDetailScreenState extends State<DefectDetailScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Defect marked as $status')),
+          SnackBar(content: Text('Ticket marked as $status')),
         );
         _responseController.clear();
       }
@@ -74,7 +74,7 @@ class _DefectDetailScreenState extends State<DefectDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Defect Details'),
+        title: const Text('Ticket Details'),
         backgroundColor: Colors.orange,
         foregroundColor: Colors.white,
       ),
@@ -91,7 +91,7 @@ class _DefectDetailScreenState extends State<DefectDetailScreen> {
 
           final defect = snapshot.data;
           if (defect == null) {
-            return const Center(child: Text('Defect not found'));
+            return const Center(child: Text('Ticket not found'));
           }
 
           return SingleChildScrollView(
