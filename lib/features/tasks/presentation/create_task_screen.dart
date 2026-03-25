@@ -29,7 +29,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   String _selectedPriority = 'medium';
   int _priorityOrder = 0;
-  String? _selectedWorkerId;
+  String? _selectedWorkerName;
   DateTime? _selectedDeadline;
   List<PlatformFile> _selectedFiles = [];
   List<TaskAttachment> _existingAttachments = [];
@@ -58,8 +58,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
     if (user != null && (user.isAdmin || user.isManager)) {
       final adminId = user.isAdmin ? user.uid : user.adminId;
-      final tasks = await firestoreService.getTasks(
-          assignedBy: user.uid, adminId: adminId);
+      final tasks = await firestoreService.getTasks(adminId: adminId);
       final maxTasks = user.subscriptionFeatures.maxTasks;
 
       if (maxTasks != -1 && tasks.length >= maxTasks) {
@@ -83,7 +82,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       _descriptionController.text = task.description;
       _selectedPriority = task.priority;
       _priorityOrder = task.priorityOrder;
-      _selectedWorkerId = task.assignedTo;
+      _selectedWorkerName = task.workerName;
       _selectedDeadline = task.deadline;
       _existingAttachments = List.from(task.attachments);
     }
@@ -280,13 +279,13 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
             final workers = snapshot.data ?? [];
 
             return DropdownButtonFormField<String>(
-              value: _selectedWorkerId,
+              value: _selectedWorkerName,
               decoration: const InputDecoration(
                 hintText: 'Select a worker',
               ),
               items: workers.map((worker) {
                 return DropdownMenuItem(
-                  value: worker.uid,
+                  value: worker.name,
                   child: Row(
                     children: [
                       CircleAvatar(
@@ -311,7 +310,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 );
               }).toList(),
               onChanged: (value) {
-                setState(() => _selectedWorkerId = value);
+                setState(() => _selectedWorkerName = value);
               },
               validator: (value) {
                 if (value == null || value.isEmpty) {
@@ -755,7 +754,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       final adminId =
           currentUser.isAdmin ? currentUser.uid : currentUser.adminId;
 
-      final selectedWorker = await firestoreService.getUser(_selectedWorkerId!);
+      final selectedWorker =
+          await firestoreService.getUser(_selectedWorkerName!);
 
       if (_isEditMode) {
         List<TaskAttachment> attachments = List.from(_existingAttachments);
@@ -776,11 +776,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           id: widget.taskId!,
           title: _titleController.text.trim(),
           description: _descriptionController.text.trim(),
-          assignedTo: _selectedWorkerId!,
-          assignedToName: selectedWorker?.name,
-          assignedBy: currentUser.uid,
-          assignedByName: currentUser.name,
-          adminId: _existingTask?.adminId,
+          workerName: _selectedWorkerName!,
+          adminName: currentUser.name,
+          adminId: _existingTask?.adminId ?? adminId ?? '',
           status: _existingTask?.status ?? 'pending',
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,
@@ -801,11 +799,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           id: '',
           title: _titleController.text.trim(),
           description: _descriptionController.text.trim(),
-          assignedTo: _selectedWorkerId!,
-          assignedToName: selectedWorker?.name,
-          assignedBy: currentUser.uid,
-          assignedByName: currentUser.name,
-          adminId: adminId,
+          workerName: _selectedWorkerName!,
+          adminName: currentUser.name,
+          adminId: adminId ?? '',
           status: 'pending',
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,

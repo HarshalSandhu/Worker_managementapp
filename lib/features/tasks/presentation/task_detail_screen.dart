@@ -101,7 +101,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   bool _canEditTask(TaskModel task) {
     final user = context.read<AuthService>().currentUserModel;
     if (user == null) return false;
-    return user.isAdmin || user.isManager || task.assignedBy == user.uid;
+    return user.isAdmin || user.isManager || task.adminName == user.name;
   }
 
   Widget _buildTaskHeader(TaskModel task) {
@@ -209,13 +209,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             _buildMetadataRow(
               Icons.person_outline,
               'Assigned To',
-              task.assignedToName ?? 'Unknown',
+              task.workerName ?? 'Unknown',
             ),
             const Divider(),
             _buildMetadataRow(
               Icons.person_add_outlined,
               'Assigned By',
-              task.assignedByName ?? 'Unknown',
+              task.adminName ?? 'Unknown',
             ),
             if (task.deadline != null) ...[
               const Divider(),
@@ -567,7 +567,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   Widget _buildStatusUpdate(TaskModel task) {
     final user = context.read<AuthService>().currentUserModel;
     final canUpdateStatus = user != null &&
-        (task.assignedTo == user.uid || user.isManager || user.isAdmin);
+        (task.workerName == user.name || user.isManager || user.isAdmin);
 
     if (!canUpdateStatus) return const SizedBox.shrink();
 

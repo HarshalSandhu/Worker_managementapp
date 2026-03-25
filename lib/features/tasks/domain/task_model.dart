@@ -36,11 +36,9 @@ class TaskModel {
   final String id;
   final String title;
   final String description;
-  final String assignedTo;
-  final String? assignedToName;
-  final String assignedBy;
-  final String? assignedByName;
-  final String? adminId;
+  final String workerName;
+  final String adminName;
+  final String adminId;
   final String status;
   final String priority;
   final int priorityOrder;
@@ -48,11 +46,10 @@ class TaskModel {
   final List<TaskAttachment> attachments;
   final DateTime createdAt;
   final DateTime updatedAt;
-  
+
   // Status change request fields
   final String? requestedStatus;
   final String? requestReason;
-  final String? requestedBy;
   final String? requestedByName;
   final DateTime? requestedAt;
 
@@ -60,11 +57,9 @@ class TaskModel {
     required this.id,
     required this.title,
     required this.description,
-    required this.assignedTo,
-    this.assignedToName,
-    required this.assignedBy,
-    this.assignedByName,
-    this.adminId,
+    required this.workerName,
+    required this.adminName,
+    required this.adminId,
     this.status = 'pending',
     this.priority = 'medium',
     this.priorityOrder = 0,
@@ -74,7 +69,6 @@ class TaskModel {
     required this.updatedAt,
     this.requestedStatus,
     this.requestReason,
-    this.requestedBy,
     this.requestedByName,
     this.requestedAt,
   });
@@ -82,11 +76,11 @@ class TaskModel {
   bool get isPending => status == 'pending';
   bool get isInProgress => status == 'in_progress';
   bool get isCompleted => status == 'completed';
-  
+
   bool get isHighPriority => priority == 'high';
   bool get isMediumPriority => priority == 'medium';
   bool get isLowPriority => priority == 'low';
-  
+
   int get priorityValue {
     switch (priority) {
       case 'high':
@@ -99,20 +93,23 @@ class TaskModel {
         return 2;
     }
   }
-  
+
   bool get isOverdue {
     if (deadline == null) return false;
     return deadline!.isBefore(DateTime.now()) && !isCompleted;
   }
-  
+
   bool get isDueSoon {
     if (deadline == null) return false;
     final now = DateTime.now();
     final difference = deadline!.difference(now);
-    return difference.inHours <= 24 && difference.isNegative == false && !isCompleted;
+    return difference.inHours <= 24 &&
+        difference.isNegative == false &&
+        !isCompleted;
   }
 
-  bool get hasStatusChangeRequest => requestedStatus != null && requestedStatus!.isNotEmpty;
+  bool get hasStatusChangeRequest =>
+      requestedStatus != null && requestedStatus!.isNotEmpty;
 
   factory TaskModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -124,11 +121,9 @@ class TaskModel {
       id: id,
       title: data['title'] ?? '',
       description: data['description'] ?? '',
-      assignedTo: data['assignedTo'] ?? '',
-      assignedToName: data['assignedToName'],
-      assignedBy: data['assignedBy'] ?? '',
-      assignedByName: data['assignedByName'],
-      adminId: data['adminId'],
+      workerName: data['workerName'] ?? data['assignedToName'] ?? '',
+      adminName: data['adminName'] ?? data['assignedByName'] ?? '',
+      adminId: data['adminId'] ?? '',
       status: data['status'] ?? 'pending',
       priority: data['priority'] ?? 'medium',
       priorityOrder: data['priorityOrder'] ?? 0,
@@ -141,7 +136,6 @@ class TaskModel {
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       requestedStatus: data['requestedStatus'],
       requestReason: data['requestReason'],
-      requestedBy: data['requestedBy'],
       requestedByName: data['requestedByName'],
       requestedAt: (data['requestedAt'] as Timestamp?)?.toDate(),
     );
@@ -152,10 +146,8 @@ class TaskModel {
       'id': id,
       'title': title,
       'description': description,
-      'assignedTo': assignedTo,
-      'assignedToName': assignedToName,
-      'assignedBy': assignedBy,
-      'assignedByName': assignedByName,
+      'workerName': workerName,
+      'adminName': adminName,
       'adminId': adminId,
       'status': status,
       'priority': priority,
@@ -166,9 +158,9 @@ class TaskModel {
       'updatedAt': Timestamp.fromDate(updatedAt),
       'requestedStatus': requestedStatus,
       'requestReason': requestReason,
-      'requestedBy': requestedBy,
       'requestedByName': requestedByName,
-      'requestedAt': requestedAt != null ? Timestamp.fromDate(requestedAt!) : null,
+      'requestedAt':
+          requestedAt != null ? Timestamp.fromDate(requestedAt!) : null,
     };
   }
 
@@ -176,10 +168,8 @@ class TaskModel {
     String? id,
     String? title,
     String? description,
-    String? assignedTo,
-    String? assignedToName,
-    String? assignedBy,
-    String? assignedByName,
+    String? workerName,
+    String? adminName,
     String? adminId,
     String? status,
     String? priority,
@@ -190,7 +180,6 @@ class TaskModel {
     DateTime? updatedAt,
     String? requestedStatus,
     String? requestReason,
-    String? requestedBy,
     String? requestedByName,
     DateTime? requestedAt,
   }) {
@@ -198,10 +187,8 @@ class TaskModel {
       id: id ?? this.id,
       title: title ?? this.title,
       description: description ?? this.description,
-      assignedTo: assignedTo ?? this.assignedTo,
-      assignedToName: assignedToName ?? this.assignedToName,
-      assignedBy: assignedBy ?? this.assignedBy,
-      assignedByName: assignedByName ?? this.assignedByName,
+      workerName: workerName ?? this.workerName,
+      adminName: adminName ?? this.adminName,
       adminId: adminId ?? this.adminId,
       status: status ?? this.status,
       priority: priority ?? this.priority,
@@ -212,7 +199,6 @@ class TaskModel {
       updatedAt: updatedAt ?? this.updatedAt,
       requestedStatus: requestedStatus ?? this.requestedStatus,
       requestReason: requestReason ?? this.requestReason,
-      requestedBy: requestedBy ?? this.requestedBy,
       requestedByName: requestedByName ?? this.requestedByName,
       requestedAt: requestedAt ?? this.requestedAt,
     );

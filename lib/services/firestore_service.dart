@@ -134,8 +134,8 @@ class FirestoreService {
   }
 
   Future<List<TaskModel>> getTasks({
-    String? assignedTo,
-    String? assignedBy,
+    String? workerName,
+    String? adminName,
     String? status,
     String? priority,
     String? adminId,
@@ -145,11 +145,11 @@ class FirestoreService {
   }) async {
     Query query = _tasksCollection.orderBy('createdAt', descending: true);
 
-    if (assignedTo != null) {
-      query = query.where('assignedTo', isEqualTo: assignedTo);
+    if (workerName != null) {
+      query = query.where('workerName', isEqualTo: workerName);
     }
-    if (assignedBy != null) {
-      query = query.where('assignedBy', isEqualTo: assignedBy);
+    if (adminName != null) {
+      query = query.where('adminName', isEqualTo: adminName);
     }
     if (status != null) {
       query = query.where('status', isEqualTo: status);
@@ -185,18 +185,15 @@ class FirestoreService {
   }
 
   Stream<List<TaskModel>> tasksStream({
-    String? assignedTo,
-    String? assignedBy,
+    String? workerName,
+    String? adminName,
     String? status,
     String? adminId,
   }) {
     Query query = _tasksCollection.orderBy('createdAt', descending: true);
 
-    if (assignedTo != null) {
-      query = query.where('assignedTo', isEqualTo: assignedTo);
-    }
-    if (assignedBy != null) {
-      query = query.where('assignedBy', isEqualTo: assignedBy);
+    if (adminName != null) {
+      query = query.where('adminName', isEqualTo: adminName);
     }
     if (status != null) {
       query = query.where('status', isEqualTo: status);
@@ -205,8 +202,47 @@ class FirestoreService {
       query = query.where('adminId', isEqualTo: adminId);
     }
 
-    return query.snapshots().map((snapshot) =>
-        snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList());
+    return query.snapshots().map((snapshot) {
+      var tasks =
+          snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
+
+      // Filter by workerName (including legacy assignedToName)
+      if (workerName != null) {
+        tasks = tasks
+            .where((t) =>
+                t.workerName == workerName ||
+                (t.workerName.isEmpty && t.adminName == workerName))
+            .toList();
+      }
+
+      return tasks;
+    });
+  }
+
+  Stream<List<TaskModel>> workerTasksStream({
+    required String workerName,
+    String? status,
+  }) {
+    Query query = _tasksCollection.orderBy('createdAt', descending: true);
+
+    if (status != null) {
+      query = query.where('status', isEqualTo: status);
+    }
+
+    return query.snapshots().map((snapshot) {
+      var tasks =
+          snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
+
+      // Filter by workerName (including legacy assignedToName for backward compatibility)
+      tasks = tasks
+          .where((t) =>
+                  t.workerName == workerName ||
+                  t.adminName == workerName // legacy support
+              )
+          .toList();
+
+      return tasks;
+    });
   }
 
   Stream<List<TaskModel>> allTasksStream({required String adminId}) {
@@ -268,8 +304,8 @@ class FirestoreService {
   }
 
   Future<Map<String, int>> getTaskStatusCounts(
-      {String? assignedBy, String? adminId}) async {
-    final tasks = await getTasks(assignedBy: assignedBy, adminId: adminId);
+      {String? adminName, String? adminId}) async {
+    final tasks = await getTasks(adminName: adminName, adminId: adminId);
 
     return {
       'pending': tasks.where((t) => t.status == 'pending').length,
@@ -376,11 +412,11 @@ class FirestoreService {
   // ========== Analytics / Reports ==========
 
   Future<Map<String, dynamic>> getWorkerPerformance(
-    String workerId, {
+    String workerName, {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    final tasks = await getTasks(assignedTo: workerId);
+    final tasks = await getTasks(workerName: workerName);
 
     var filteredTasks = tasks;
     if (startDate != null) {
@@ -414,13 +450,12 @@ class FirestoreService {
   }
 
   Future<Map<String, dynamic>> getTeamStats(
-      {String? managerId, String? adminId}) async {
-    final tasks = managerId != null
-        ? await getTasks(assignedBy: managerId, adminId: adminId)
+      {String? adminName, String? adminId}) async {
+    final tasks = adminName != null
+        ? await getTasks(adminName: adminName, adminId: adminId)
         : await getTasks(adminId: adminId);
-    final workers = managerId != null
-        ? await getWorkers(managerId: managerId, adminId: adminId)
-        : await getWorkers(adminId: adminId);
+    final workers =
+        adminId != null ? await getWorkers(adminId: adminId) : <UserModel>[];
 
     return {
       'totalTasks': tasks.length,
@@ -490,9 +525,9 @@ class FirestoreService {
 
   // ========== Worker Tasks ==========
 
-  Future<List<TaskModel>> getWorkerTasks(String workerId) async {
+  Future<List<TaskModel>> getWorkerTasks(String workerName) async {
     final snapshot = await _tasksCollection
-        .where('assignedTo', isEqualTo: workerId)
+        .where('workerName', isEqualTo: workerName)
         .orderBy('createdAt', descending: true)
         .get();
 
@@ -572,5 +607,61 @@ class FirestoreService {
 
   Future<void> deleteDefect(String defectId) async {
     await _defectsCollection.doc(defectId).delete();
+  }
+
+  Future<int> updateWorkerNameInTasks(
+      String oldName, String newName, String adminName) async {
+    final snapshot = await _tasksCollection
+        .where('workerName', isEqualTo: oldName)
+        .where('adminName', isEqualTo: adminName)
+        .get();
+
+    if (snapshot.docs.isEmpty) return 0;
+
+    final batch = _firestore.batch();
+    for (final doc in snapshot.docs) {
+      batch.update(doc.reference, {'workerName': newName});
+    }
+    await batch.commit();
+    debugPrint('Updated ${snapshot.docs.length} tasks with new worker name');
+    return snapshot.docs.length;
+  }
+
+  Future<int> updateAdminNameInTasks(
+      String oldName, String newName, String adminId) async {
+    final snapshot = await _tasksCollection
+        .where('adminName', isEqualTo: oldName)
+        .where('adminId', isEqualTo: adminId)
+        .get();
+
+    if (snapshot.docs.isEmpty) return 0;
+
+    final batch = _firestore.batch();
+    for (final doc in snapshot.docs) {
+      batch.update(doc.reference, {'adminName': newName});
+    }
+    await batch.commit();
+    debugPrint('Updated ${snapshot.docs.length} tasks with new admin name');
+    return snapshot.docs.length;
+  }
+
+  Future<bool> isWorkerNameTaken(String name, String adminId) async {
+    final snapshot = await _tasksCollection
+        .where('workerName', isEqualTo: name)
+        .where('adminId', isEqualTo: adminId)
+        .limit(1)
+        .get();
+
+    return snapshot.docs.isNotEmpty;
+  }
+
+  Future<bool> isAdminNameTaken(String name, String adminId) async {
+    final snapshot = await _tasksCollection
+        .where('adminName', isEqualTo: name)
+        .where('adminId', isEqualTo: adminId)
+        .limit(1)
+        .get();
+
+    return snapshot.docs.isNotEmpty;
   }
 }

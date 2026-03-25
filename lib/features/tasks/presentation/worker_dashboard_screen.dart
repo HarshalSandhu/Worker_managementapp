@@ -132,9 +132,9 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   Widget _buildTasksView() {
     final authService = context.watch<AuthService>();
     final firestoreService = context.read<FirestoreService>();
-    final userId = authService.currentUserModel?.uid;
+    final currentUser = authService.currentUserModel;
 
-    if (userId == null) {
+    if (currentUser == null) {
       return const Center(child: Text('User not found'));
     }
 
@@ -143,7 +143,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         _buildFilterChips(),
         Expanded(
           child: StreamBuilder<List<TaskModel>>(
-            stream: firestoreService.tasksStream(assignedTo: userId),
+            stream: firestoreService.tasksStream(workerName: currentUser.name),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const LoadingWidget(message: 'Loading tasks...');

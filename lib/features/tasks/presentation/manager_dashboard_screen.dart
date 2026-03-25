@@ -63,12 +63,15 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
           const SizedBox(height: 24),
           _buildNavHeader(),
           const SizedBox(height: 32),
-          _buildNavItem(0, Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
+          _buildNavItem(
+              0, Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
           _buildNavItem(1, Icons.task_outlined, Icons.task, 'Tasks'),
           _buildNavItem(2, Icons.people_outline, Icons.people, 'Workers'),
-          _buildNavItem(3, Icons.bar_chart_outlined, Icons.bar_chart, 'Reports'),
+          _buildNavItem(
+              3, Icons.bar_chart_outlined, Icons.bar_chart, 'Reports'),
           const Spacer(),
-          _buildNavItem(4, Icons.notifications_outlined, Icons.notifications, 'Notifications'),
+          _buildNavItem(4, Icons.notifications_outlined, Icons.notifications,
+              'Notifications'),
           const Divider(),
           _buildLogoutButton(),
           const SizedBox(height: 16),
@@ -123,7 +126,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, IconData selectedIcon, String label) {
+  Widget _buildNavItem(
+      int index, IconData icon, IconData selectedIcon, String label) {
     final isSelected = _selectedNavIndex == index;
     return ListTile(
       leading: Icon(
@@ -246,7 +250,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
   Widget _buildBottomNav() {
     return NavigationBar(
       selectedIndex: _selectedNavIndex,
-      onDestinationSelected: (index) => setState(() => _selectedNavIndex = index),
+      onDestinationSelected: (index) =>
+          setState(() => _selectedNavIndex = index),
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.dashboard_outlined),
@@ -300,7 +305,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FutureBuilder<Map<String, dynamic>>(
-            future: firestoreService.getTeamStats(managerId: managerId, adminId: adminId),
+            future: firestoreService.getTeamStats(adminId: adminId),
             builder: (context, snapshot) {
               final stats = snapshot.data ?? {};
               return _buildStatsGrid(stats);
@@ -313,7 +318,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
           ),
           const SizedBox(height: 16),
           StreamBuilder<List<TaskModel>>(
-            stream: firestoreService.tasksStream(assignedBy: managerId, adminId: adminId),
+            stream: firestoreService.tasksStream(adminId: adminId),
             builder: (context, snapshot) {
               final tasks = snapshot.data ?? [];
               final recentTasks = tasks.take(5).toList();
@@ -341,7 +346,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
         final width = constraints.maxWidth;
         final crossAxisCount = width > 800 ? 4 : 2;
         final aspectRatio = width > 600 ? 1.8 : 2.0;
-        
+
         return GridView.count(
           crossAxisCount: crossAxisCount,
           shrinkWrap: true,
@@ -380,7 +385,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
+  Widget _buildStatCard(
+      String title, String value, IconData icon, Color color) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -438,7 +444,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
     final adminId = currentUser?.adminId;
 
     return StreamBuilder<List<TaskModel>>(
-      stream: firestoreService.tasksStream(assignedBy: managerId, adminId: adminId),
+      stream: firestoreService.tasksStream(adminId: adminId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const LoadingWidget(message: 'Loading tasks...');
@@ -490,7 +496,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
                   ),
                   onTap: () => context.push('/task/${task.id}'),
                 ),
-                DataCell(Text(task.assignedToName ?? 'Unknown')),
+                DataCell(Text(task.workerName)),
                 DataCell(StatusChip(status: task.status)),
                 DataCell(PriorityChip(priority: task.priority)),
                 DataCell(
@@ -538,7 +544,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
     final adminId = currentUser?.adminId;
 
     return StreamBuilder<List<UserModel>>(
-      stream: firestoreService.workersStream(managerId: managerId, adminId: adminId),
+      stream: firestoreService.workersStream(
+          managerId: managerId, adminId: adminId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const LoadingWidget(message: 'Loading workers...');
@@ -619,7 +626,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: worker.isActive
                         ? AppTheme.successColor.withValues(alpha: 0.2)
@@ -629,7 +637,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
                   child: Text(
                     worker.isActive ? 'Active' : 'Inactive',
                     style: TextStyle(
-                      color: worker.isActive ? AppTheme.successColor : Colors.grey,
+                      color:
+                          worker.isActive ? AppTheme.successColor : Colors.grey,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -647,7 +656,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
                   children: [
                     _buildWorkerStat('Tasks', '${stats['totalTasks'] ?? 0}'),
                     _buildWorkerStat('Done', '${stats['completed'] ?? 0}'),
-                    _buildWorkerStat('Rate', '${stats['completionRate'] ?? 0}%'),
+                    _buildWorkerStat(
+                        'Rate', '${stats['completionRate'] ?? 0}%'),
                   ],
                 );
               },
@@ -707,7 +717,8 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
         }
       } catch (e) {
         if (mounted) {
-          UiHelpers.showSnackBar(context, 'Failed to delete task', isError: true);
+          UiHelpers.showSnackBar(context, 'Failed to delete task',
+              isError: true);
         }
       }
     }

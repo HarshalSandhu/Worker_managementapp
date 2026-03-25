@@ -308,10 +308,42 @@ class AuthService extends ChangeNotifier {
       // Found existing profile - update it with Firebase Auth UID
       final existingDoc = matchingDocs.first;
       final existingUid = existingDoc.id;
+      final existingData = existingDoc.data();
 
       if (existingUid != user.uid) {
-        // Need to move the document to use Firebase Auth UID
-        final existingData = existingDoc.data();
+        // Update all tasks assignedTo from old UID to new UID
+        final tasksSnapshot = await _firestore
+            .collection('tasks')
+            .where('assignedTo', isEqualTo: existingUid)
+            .get();
+
+        final batch = _firestore.batch();
+        for (final taskDoc in tasksSnapshot.docs) {
+          batch.update(taskDoc.reference, {'assignedTo': user.uid});
+        }
+        if (tasksSnapshot.docs.isNotEmpty) {
+          await batch.commit();
+          debugPrint(
+              'Updated ${tasksSnapshot.docs.length} tasks with new worker UID');
+        }
+
+        // Update all defects reportedBy from old UID to new UID
+        final defectsSnapshot = await _firestore
+            .collection('defects')
+            .where('reportedBy', isEqualTo: existingUid)
+            .get();
+
+        final defectBatch = _firestore.batch();
+        for (final defectDoc in defectsSnapshot.docs) {
+          defectBatch.update(defectDoc.reference, {'reportedBy': user.uid});
+        }
+        if (defectsSnapshot.docs.isNotEmpty) {
+          await defectBatch.commit();
+          debugPrint(
+              'Updated ${defectsSnapshot.docs.length} defects with new worker UID');
+        }
+
+        // Update existing data and create new document
         existingData['uid'] = user.uid;
 
         // Create new document with Firebase Auth UID

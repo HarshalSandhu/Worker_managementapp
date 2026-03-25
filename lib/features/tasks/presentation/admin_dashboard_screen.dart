@@ -695,7 +695,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(task.assignedToName ?? 'Unassigned'),
+      subtitle: Text(task.workerName ?? 'Unassigned'),
       trailing: StatusChip(status: task.status),
       onTap: () => context.push('/task/${task.id}'),
     );
@@ -853,7 +853,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             final query = _searchQuery.toLowerCase();
             final matchesTitle = task.title.toLowerCase().contains(query);
             final matchesWorker =
-                (task.assignedToName ?? '').toLowerCase().contains(query);
+                (task.workerName ?? '').toLowerCase().contains(query);
             final matchesDescription =
                 task.description.toLowerCase().contains(query);
             if (!matchesTitle && !matchesWorker && !matchesDescription) {
@@ -872,7 +872,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           }
 
           // Worker filter
-          if (_filterWorkerId != null && task.assignedTo != _filterWorkerId) {
+          if (_filterWorkerId != null && task.workerName != _filterWorkerId) {
             return false;
           }
 
@@ -953,8 +953,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     // Get unique workers from tasks for the dropdown
     final workerMap = <String, String>{};
     for (var task in allTasks) {
-      if (task.assignedTo.isNotEmpty && task.assignedToName != null) {
-        workerMap[task.assignedTo] = task.assignedToName!;
+      if (task.workerName.isNotEmpty && task.workerName != null) {
+        workerMap[task.workerName] = task.workerName!;
       }
     }
 
@@ -1208,7 +1208,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   onTap: () => context.push('/task/${task.id}'),
                 ),
-                DataCell(Text(task.assignedToName ?? 'Unknown')),
+                DataCell(Text(task.workerName ?? 'Unknown')),
                 DataCell(
                   Container(
                     padding:
