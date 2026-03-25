@@ -40,6 +40,13 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   bool _limitExceeded = false;
   String _limitMessage = '';
 
+  // Scheduling fields
+  bool _isScheduled = false;
+  DateTime? _scheduledAt;
+  bool _isRecurring = false;
+  String _recurringType = 'daily';
+  DateTime? _recurringEndDate;
+
   @override
   void initState() {
     super.initState();
@@ -85,6 +92,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       _selectedWorkerName = task.workerName;
       _selectedDeadline = task.deadline;
       _existingAttachments = List.from(task.attachments);
+      _isScheduled = task.scheduledAt != null;
+      _scheduledAt = task.scheduledAt;
+      _isRecurring = task.isRecurring;
+      _recurringType = task.recurringType ?? 'daily';
+      _recurringEndDate = task.recurringEndDate;
     }
 
     if (mounted) {
@@ -137,6 +149,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                             _buildDescriptionField(),
                             const SizedBox(height: 20),
                             _buildWorkerDropdown(),
+                            const SizedBox(height: 20),
+                            _buildSchedulingSection(),
                             const SizedBox(height: 20),
                             _buildPrioritySelector(),
                             const SizedBox(height: 20),
@@ -321,6 +335,148 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
             );
           },
         ),
+      ],
+    );
+  }
+
+  Widget _buildSchedulingSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Schedule Task',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+            ),
+            const SizedBox(width: 12),
+            Switch(
+              value: _isScheduled,
+              onChanged: (value) {
+                setState(() {
+                  _isScheduled = value;
+                  if (value && _scheduledAt == null) {
+                    _scheduledAt = DateTime.now().add(const Duration(days: 1));
+                  }
+                });
+              },
+            ),
+          ],
+        ),
+        if (_isScheduled) ...[
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Task will be visible to worker on the scheduled date',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                  const SizedBox(height: 16),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.calendar_today),
+                    title: const Text('Scheduled Date'),
+                    subtitle: Text(
+                      _scheduledAt != null
+                          ? '${_scheduledAt!.day}/${_scheduledAt!.month}/${_scheduledAt!.year} at ${_scheduledAt!.hour}:${_scheduledAt!.minute.toString().padLeft(2, '0')}'
+                          : 'Not set',
+                    ),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        final date = await showDatePicker(
+                          context: context,
+                          initialDate: _scheduledAt ??
+                              DateTime.now().add(const Duration(days: 1)),
+                          firstDate: DateTime.now(),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (date != null && mounted) {
+                          final time = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay.fromDateTime(
+                                _scheduledAt ?? DateTime.now()),
+                          );
+                          if (time != null) {
+                            setState(() {
+                              _scheduledAt = DateTime(
+                                date.year,
+                                date.month,
+                                date.day,
+                                time.hour,
+                                time.minute,
+                              );
+                            });
+                          }
+                        }
+                      },
+                      child: const Text('Change'),
+                    ),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Recurring Task'),
+                    subtitle: const Text('Auto-create task on schedule'),
+                    value: _isRecurring,
+                    onChanged: (value) {
+                      setState(() => _isRecurring = value);
+                    },
+                  ),
+                  if (_isRecurring) ...[
+                    const SizedBox(height: 8),
+                    const Text('Repeat:',
+                        style: TextStyle(fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'daily', label: Text('Daily')),
+                        ButtonSegment(value: 'weekly', label: Text('Weekly')),
+                        ButtonSegment(value: 'monthly', label: Text('Monthly')),
+                      ],
+                      selected: {_recurringType},
+                      onSelectionChanged: (value) {
+                        setState(() => _recurringType = value.first);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.event_busy),
+                      title: const Text('End Date'),
+                      subtitle: Text(
+                        _recurringEndDate != null
+                            ? '${_recurringEndDate!.day}/${_recurringEndDate!.month}/${_recurringEndDate!.year}'
+                            : 'Never',
+                      ),
+                      trailing: TextButton(
+                        onPressed: () async {
+                          final date = await showDatePicker(
+                            context: context,
+                            initialDate: _recurringEndDate ??
+                                DateTime.now().add(const Duration(days: 90)),
+                            firstDate: _scheduledAt ?? DateTime.now(),
+                            lastDate:
+                                DateTime.now().add(const Duration(days: 365)),
+                          );
+                          if (date != null) {
+                            setState(() => _recurringEndDate = date);
+                          }
+                        },
+                        child:
+                            Text(_recurringEndDate != null ? 'Change' : 'Set'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -779,13 +935,19 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           workerName: _selectedWorkerName!,
           adminName: currentUser.name,
           adminId: _existingTask?.adminId ?? adminId ?? '',
-          status: _existingTask?.status ?? 'pending',
+          status:
+              _isScheduled ? 'scheduled' : (_existingTask?.status ?? 'pending'),
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,
           deadline: _selectedDeadline,
           attachments: attachments,
           createdAt: _existingTask?.createdAt ?? DateTime.now(),
           updatedAt: DateTime.now(),
+          scheduledAt: _isScheduled ? _scheduledAt : null,
+          isRecurring: _isRecurring,
+          recurringType: _isRecurring ? _recurringType : null,
+          recurringEndDate: _isRecurring ? _recurringEndDate : null,
+          parentTaskId: _existingTask?.parentTaskId,
         );
 
         await firestoreService.updateTask(task.id, task.toFirestore());
@@ -802,13 +964,17 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           workerName: _selectedWorkerName!,
           adminName: currentUser.name,
           adminId: adminId ?? '',
-          status: 'pending',
+          status: _isScheduled ? 'scheduled' : 'pending',
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,
           deadline: _selectedDeadline,
           attachments: [],
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
+          scheduledAt: _isScheduled ? _scheduledAt : null,
+          isRecurring: _isRecurring,
+          recurringType: _isRecurring ? _recurringType : null,
+          recurringEndDate: _isRecurring ? _recurringEndDate : null,
         );
 
         final taskId = await firestoreService.createTask(task);

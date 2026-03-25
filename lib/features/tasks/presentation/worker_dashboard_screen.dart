@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../../../services/chat_service.dart';
+import '../../../services/scheduling_service.dart';
 import '../domain/task_model.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/theme/app_theme.dart';
@@ -30,6 +31,18 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   void initState() {
     super.initState();
     _initUnreadCount();
+    _activateScheduledTasks();
+  }
+
+  Future<void> _activateScheduledTasks() async {
+    if (!mounted) return;
+    try {
+      final schedulingService = SchedulingService();
+      final count = await schedulingService.activateScheduledTasks();
+      debugPrint('WorkerDashboard: Activated $count scheduled tasks');
+    } catch (e) {
+      debugPrint('WorkerDashboard: Error activating scheduled tasks: $e');
+    }
   }
 
   @override
@@ -157,6 +170,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               }
 
               var tasks = snapshot.data ?? [];
+
+              tasks = tasks.where((t) => t.status != 'scheduled').toList();
 
               if (_selectedFilter != 'all') {
                 tasks =

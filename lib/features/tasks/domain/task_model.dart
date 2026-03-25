@@ -53,6 +53,13 @@ class TaskModel {
   final String? requestedByName;
   final DateTime? requestedAt;
 
+  // Scheduling fields
+  final DateTime? scheduledAt;
+  final bool isRecurring;
+  final String? recurringType; // 'daily', 'weekly', 'monthly'
+  final DateTime? recurringEndDate;
+  final String? parentTaskId; // For recurring tasks, links to original
+
   TaskModel({
     required this.id,
     required this.title,
@@ -71,11 +78,19 @@ class TaskModel {
     this.requestReason,
     this.requestedByName,
     this.requestedAt,
+    this.scheduledAt,
+    this.isRecurring = false,
+    this.recurringType,
+    this.recurringEndDate,
+    this.parentTaskId,
   });
 
   bool get isPending => status == 'pending';
   bool get isInProgress => status == 'in_progress';
   bool get isCompleted => status == 'completed';
+  bool get isScheduled => status == 'scheduled';
+  bool get isActive =>
+      status == 'pending' || status == 'in_progress' || status == 'completed';
 
   bool get isHighPriority => priority == 'high';
   bool get isMediumPriority => priority == 'medium';
@@ -138,6 +153,11 @@ class TaskModel {
       requestReason: data['requestReason'],
       requestedByName: data['requestedByName'],
       requestedAt: (data['requestedAt'] as Timestamp?)?.toDate(),
+      scheduledAt: (data['scheduledAt'] as Timestamp?)?.toDate(),
+      isRecurring: data['isRecurring'] ?? false,
+      recurringType: data['recurringType'],
+      recurringEndDate: (data['recurringEndDate'] as Timestamp?)?.toDate(),
+      parentTaskId: data['parentTaskId'],
     );
   }
 
@@ -161,6 +181,14 @@ class TaskModel {
       'requestedByName': requestedByName,
       'requestedAt':
           requestedAt != null ? Timestamp.fromDate(requestedAt!) : null,
+      'scheduledAt':
+          scheduledAt != null ? Timestamp.fromDate(scheduledAt!) : null,
+      'isRecurring': isRecurring,
+      'recurringType': recurringType,
+      'recurringEndDate': recurringEndDate != null
+          ? Timestamp.fromDate(recurringEndDate!)
+          : null,
+      'parentTaskId': parentTaskId,
     };
   }
 
@@ -182,6 +210,11 @@ class TaskModel {
     String? requestReason,
     String? requestedByName,
     DateTime? requestedAt,
+    DateTime? scheduledAt,
+    bool? isRecurring,
+    String? recurringType,
+    DateTime? recurringEndDate,
+    String? parentTaskId,
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -201,6 +234,11 @@ class TaskModel {
       requestReason: requestReason ?? this.requestReason,
       requestedByName: requestedByName ?? this.requestedByName,
       requestedAt: requestedAt ?? this.requestedAt,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      isRecurring: isRecurring ?? this.isRecurring,
+      recurringType: recurringType ?? this.recurringType,
+      recurringEndDate: recurringEndDate ?? this.recurringEndDate,
+      parentTaskId: parentTaskId ?? this.parentTaskId,
     );
   }
 
