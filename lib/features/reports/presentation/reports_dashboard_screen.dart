@@ -38,7 +38,7 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
 
     String? managerId;
     String? adminId;
-    
+
     if (user != null) {
       if (user.isManager) {
         managerId = user.uid;
@@ -48,8 +48,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
       }
     }
 
-    final tasks = await firestoreService.getTasks(assignedBy: managerId, adminId: adminId);
-    final workers = await firestoreService.getWorkers(managerId: managerId, adminId: adminId);
+    final tasks = await firestoreService.getTasks(adminId: adminId);
+    final workers = await firestoreService.getWorkers(adminId: adminId);
 
     setState(() {
       _tasks = tasks;
@@ -64,13 +64,21 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
     var tasks = _tasks!;
 
     if (_selectedWorkerId != null) {
-      tasks = tasks.where((t) => t.assignedTo == _selectedWorkerId).toList();
+      final selectedWorker = _workers?.firstWhere(
+        (w) => w.uid == _selectedWorkerId,
+        orElse: () => _workers!.first,
+      );
+      if (selectedWorker != null) {
+        tasks =
+            tasks.where((t) => t.workerName == selectedWorker.name).toList();
+      }
     }
 
     if (_selectedDateRange != null) {
       tasks = tasks.where((t) {
         return t.createdAt.isAfter(_selectedDateRange!.start) &&
-            t.createdAt.isBefore(_selectedDateRange!.end.add(const Duration(days: 1)));
+            t.createdAt
+                .isBefore(_selectedDateRange!.end.add(const Duration(days: 1)));
       }).toList();
     }
 
@@ -117,7 +125,7 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isNarrow = constraints.maxWidth < 500;
-            
+
             if (isNarrow) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,9 +134,11 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                     children: [
                       const Icon(Icons.filter_list, color: Colors.grey),
                       const SizedBox(width: 8),
-                      const Text('Filters', style: TextStyle(fontWeight: FontWeight.w600)),
+                      const Text('Filters',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
                       const Spacer(),
-                      if (_selectedDateRange != null || _selectedWorkerId != null)
+                      if (_selectedDateRange != null ||
+                          _selectedWorkerId != null)
                         TextButton.icon(
                           onPressed: () {
                             setState(() {
@@ -147,13 +157,16 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Filter by Worker',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('All Workers')),
+                      const DropdownMenuItem(
+                          value: null, child: Text('All Workers')),
                       ...(_workers ?? []).map((w) => DropdownMenuItem(
                             value: w.uid,
-                            child: Text(w.name, overflow: TextOverflow.ellipsis),
+                            child:
+                                Text(w.name, overflow: TextOverflow.ellipsis),
                           )),
                     ],
                     onChanged: (value) {
@@ -167,7 +180,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Date Range',
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         suffixIcon: Icon(Icons.calendar_today),
                       ),
                       child: Text(
@@ -181,7 +195,7 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                 ],
               );
             }
-            
+
             return Row(
               children: [
                 const Icon(Icons.filter_list, color: Colors.grey),
@@ -192,13 +206,16 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Filter by Worker',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('All Workers')),
+                      const DropdownMenuItem(
+                          value: null, child: Text('All Workers')),
                       ...(_workers ?? []).map((w) => DropdownMenuItem(
                             value: w.uid,
-                            child: Text(w.name, overflow: TextOverflow.ellipsis),
+                            child:
+                                Text(w.name, overflow: TextOverflow.ellipsis),
                           )),
                     ],
                     onChanged: (value) {
@@ -214,7 +231,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Date Range',
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         suffixIcon: Icon(Icons.calendar_today),
                       ),
                       child: Text(
@@ -266,11 +284,16 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
     final pending = tasks.where((t) => t.isPending).length;
     final inProgress = tasks.where((t) => t.isInProgress).length;
     final overdue = tasks.where((t) => t.isOverdue).length;
-    final completionRate = tasks.isEmpty ? 0 : (completed / tasks.length * 100).round();
+    final completionRate =
+        tasks.isEmpty ? 0 : (completed / tasks.length * 100).round();
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 1000 ? 5 : constraints.maxWidth > 600 ? 3 : 2;
+        final crossAxisCount = constraints.maxWidth > 1000
+            ? 5
+            : constraints.maxWidth > 600
+                ? 3
+                : 2;
         return GridView.count(
           crossAxisCount: crossAxisCount,
           shrinkWrap: true,
@@ -279,19 +302,26 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
           crossAxisSpacing: 16,
           childAspectRatio: 1.5,
           children: [
-            _buildStatCard('Total Tasks', '${tasks.length}', Icons.task_alt, AppTheme.primaryColor),
-            _buildStatCard('Completed', '$completed', Icons.check_circle, AppTheme.successColor),
-            _buildStatCard('In Progress', '$inProgress', Icons.pending_actions, AppTheme.warningColor),
-            _buildStatCard('Pending', '$pending', Icons.hourglass_empty, Colors.orange),
-            _buildStatCard('Completion Rate', '$completionRate%', Icons.trending_up, Colors.teal),
-            _buildStatCard('Overdue', '$overdue', Icons.warning, AppTheme.errorColor),
+            _buildStatCard('Total Tasks', '${tasks.length}', Icons.task_alt,
+                AppTheme.primaryColor),
+            _buildStatCard('Completed', '$completed', Icons.check_circle,
+                AppTheme.successColor),
+            _buildStatCard('In Progress', '$inProgress', Icons.pending_actions,
+                AppTheme.warningColor),
+            _buildStatCard(
+                'Pending', '$pending', Icons.hourglass_empty, Colors.orange),
+            _buildStatCard('Completion Rate', '$completionRate%',
+                Icons.trending_up, Colors.teal),
+            _buildStatCard(
+                'Overdue', '$overdue', Icons.warning, AppTheme.errorColor),
           ],
         );
       },
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
+  Widget _buildStatCard(
+      String title, String value, IconData icon, Color color) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -461,7 +491,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
     final mediumPriority = tasks.where((t) => t.isMediumPriority).length;
     final lowPriority = tasks.where((t) => t.isLowPriority).length;
 
-    final maxValue = [highPriority, mediumPriority, lowPriority].reduce((a, b) => a > b ? a : b);
+    final maxValue = [highPriority, mediumPriority, lowPriority]
+        .reduce((a, b) => a > b ? a : b);
 
     return Card(
       child: Padding(
@@ -523,8 +554,10 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                               },
                             ),
                           ),
-                          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                          topTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false)),
+                          rightTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false)),
                         ),
                         borderData: FlBorderData(show: false),
                         gridData: FlGridData(
@@ -546,7 +579,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                                 toY: highPriority.toDouble(),
                                 color: AppTheme.errorColor,
                                 width: 40,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(4)),
                               ),
                             ],
                           ),
@@ -557,7 +591,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                                 toY: mediumPriority.toDouble(),
                                 color: AppTheme.warningColor,
                                 width: 40,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(4)),
                               ),
                             ],
                           ),
@@ -568,7 +603,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                                 toY: lowPriority.toDouble(),
                                 color: AppTheme.successColor,
                                 width: 40,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(4)),
                               ),
                             ],
                           ),
@@ -619,9 +655,12 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                         children: [
                           CircleAvatar(
                             radius: 14,
-                            backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+                            backgroundColor:
+                                AppTheme.primaryColor.withValues(alpha: 0.2),
                             child: Text(
-                              worker.name.isNotEmpty ? worker.name[0].toUpperCase() : '?',
+                              worker.name.isNotEmpty
+                                  ? worker.name[0].toUpperCase()
+                                  : '?',
                               style: const TextStyle(
                                 color: AppTheme.primaryColor,
                                 fontWeight: FontWeight.bold,
@@ -636,7 +675,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                       ...List.generate(6, (index) {
                         return DataCell(
                           FutureBuilder<Map<String, dynamic>>(
-                            future: firestoreService.getWorkerPerformance(worker.uid),
+                            future: firestoreService
+                                .getWorkerPerformance(worker.uid),
                             builder: (context, snapshot) {
                               final stats = snapshot.data ?? {};
                               switch (index) {
@@ -649,7 +689,8 @@ class _ReportsDashboardScreenState extends State<ReportsDashboardScreen> {
                                 case 3:
                                   return Text('${stats['pending'] ?? 0}');
                                 case 4:
-                                  return Text('${stats['completionRate'] ?? 0}%');
+                                  return Text(
+                                      '${stats['completionRate'] ?? 0}%');
                                 case 5:
                                   return Text('${stats['onTimeRate'] ?? 0}%');
                                 default:

@@ -5,12 +5,14 @@ import 'package:provider/provider.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../../../services/chat_service.dart';
+import '../../../services/scheduling_service.dart';
 import '../domain/task_model.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/helpers.dart';
 import '../../chat/domain/conversation_model.dart';
 import '../../auth/domain/user_model.dart';
+import '../../defects/domain/defect_model.dart';
 
 class WorkerDashboardScreen extends StatefulWidget {
   const WorkerDashboardScreen({super.key});
@@ -29,6 +31,18 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   void initState() {
     super.initState();
     _initUnreadCount();
+    _activateScheduledTasks();
+  }
+
+  Future<void> _activateScheduledTasks() async {
+    if (!mounted) return;
+    try {
+      final schedulingService = SchedulingService();
+      final count = await schedulingService.activateScheduledTasks();
+      debugPrint('WorkerDashboard: Activated $count scheduled tasks');
+    } catch (e) {
+      debugPrint('WorkerDashboard: Error activating scheduled tasks: $e');
+    }
   }
 
   @override
@@ -40,13 +54,14 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   void _initUnreadCount() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      
+
       final authService = context.read<AuthService>();
       final chatService = context.read<ChatService>();
       final currentUser = authService.currentUserModel;
-      
+
       if (currentUser != null) {
-        _unreadCountSubscription = chatService.getTotalUnreadCount(currentUser.uid).listen(
+        _unreadCountSubscription =
+            chatService.getTotalUnreadCount(currentUser.uid).listen(
           (count) {
             if (mounted) {
               setState(() => _unreadMessageCount = count);
@@ -64,7 +79,13 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_selectedIndex == 0 ? 'My Tasks' : _selectedIndex == 1 ? 'Messages' : 'Profile'),
+        title: Text(_selectedIndex == 0
+            ? 'My Tasks'
+            : _selectedIndex == 1
+                ? 'My Tickets'
+                : _selectedIndex == 2
+                    ? 'Messages'
+                    : 'Profile'),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
@@ -106,20 +127,27 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         index: _selectedIndex,
         children: [
           _buildTasksView(),
+          _buildTicketsView(),
           _buildMessagesView(),
           _buildProfileView(),
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.push('/report-defect'),
+        backgroundColor: Colors.orange,
+        tooltip: 'Raise Ticket',
+        child: const Icon(Icons.add_alert, color: Colors.white),
+      ),
     );
   }
 
   Widget _buildTasksView() {
     final authService = context.watch<AuthService>();
     final firestoreService = context.read<FirestoreService>();
-    final userId = authService.currentUserModel?.uid;
+    final currentUser = authService.currentUserModel;
 
-    if (userId == null) {
+    if (currentUser == null) {
       return const Center(child: Text('User not found'));
     }
 
@@ -128,7 +156,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         _buildFilterChips(),
         Expanded(
           child: StreamBuilder<List<TaskModel>>(
-            stream: firestoreService.tasksStream(assignedTo: userId),
+            stream: firestoreService.tasksStream(workerName: currentUser.name),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const LoadingWidget(message: 'Loading tasks...');
@@ -143,12 +171,16 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
 
               var tasks = snapshot.data ?? [];
 
+              tasks = tasks.where((t) => t.status != 'scheduled').toList();
+
               if (_selectedFilter != 'all') {
-                tasks = tasks.where((t) => t.status == _selectedFilter).toList();
+                tasks =
+                    tasks.where((t) => t.status == _selectedFilter).toList();
               }
 
               tasks.sort((a, b) {
-                final priorityCompare = b.priorityValue.compareTo(a.priorityValue);
+                final priorityCompare =
+                    b.priorityValue.compareTo(a.priorityValue);
                 if (priorityCompare != 0) return priorityCompare;
                 return a.priorityOrder.compareTo(b.priorityOrder);
               });
@@ -221,7 +253,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   Widget _buildTaskCard(TaskModel task) {
     final statusColor = TaskStatusColors.getBackgroundColor(task.status);
     final statusIcon = TaskStatusColors.getStatusIcon(task.status);
-    
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: task.isCompleted ? 2 : 4,
@@ -273,8 +305,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              decoration: task.isCompleted 
-                                  ? TextDecoration.lineThrough 
+                              decoration: task.isCompleted
+                                  ? TextDecoration.lineThrough
                                   : null,
                               color: Colors.white,
                             ),
@@ -295,7 +327,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
@@ -318,7 +351,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            task.priority[0].toUpperCase() + task.priority.substring(1),
+                            task.priority[0].toUpperCase() +
+                                task.priority.substring(1),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -358,7 +392,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                   children: [
                     if (task.priorityOrder > 0) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
@@ -377,10 +412,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     const Spacer(),
                     if (task.deadline != null) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: task.isOverdue 
-                              ? Colors.white 
+                          color: task.isOverdue
+                              ? Colors.white
                               : Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -388,7 +424,9 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              task.isOverdue ? Icons.warning_amber : Icons.schedule,
+                              task.isOverdue
+                                  ? Icons.warning_amber
+                                  : Icons.schedule,
                               size: 14,
                               color: task.isOverdue
                                   ? AppTheme.errorColor
@@ -396,8 +434,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              task.isOverdue 
-                                  ? 'OVERDUE' 
+                              task.isOverdue
+                                  ? 'OVERDUE'
                                   : DateHelpers.formatDate(task.deadline!),
                               style: TextStyle(
                                 fontSize: 12,
@@ -433,6 +471,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           selectedIcon: Icon(Icons.task),
           label: 'Tasks',
         ),
+        const NavigationDestination(
+          icon: Icon(Icons.confirmation_number_outlined),
+          selectedIcon: Icon(Icons.confirmation_number),
+          label: 'Tickets',
+        ),
         NavigationDestination(
           icon: Badge(
             isLabelVisible: _unreadMessageCount > 0,
@@ -448,6 +491,121 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           label: 'Profile',
         ),
       ],
+    );
+  }
+
+  Widget _buildTicketsView() {
+    final authService = context.watch<AuthService>();
+    final firestoreService = context.read<FirestoreService>();
+    final currentUser = authService.currentUserModel;
+
+    if (currentUser == null) {
+      return const Center(child: Text('User not found'));
+    }
+
+    return StreamBuilder<List<DefectModel>>(
+      stream: firestoreService.defectsByWorkerStream(currentUser.uid),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingWidget(message: 'Loading tickets...');
+        }
+
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        final tickets = snapshot.data ?? [];
+
+        if (tickets.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.confirmation_number_outlined,
+                    size: 64, color: Colors.grey[400]),
+                const SizedBox(height: 16),
+                Text('No tickets raised',
+                    style: TextStyle(fontSize: 18, color: Colors.grey[600])),
+                const SizedBox(height: 8),
+                Text('Tap + to raise a ticket',
+                    style: TextStyle(color: Colors.grey[500])),
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: tickets.length,
+          itemBuilder: (context, index) {
+            final ticket = tickets[index];
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: ticket.isPending
+                      ? Colors.orange
+                      : ticket.isResolved
+                          ? Colors.green
+                          : Colors.red,
+                  child: Icon(
+                    ticket.isPending
+                        ? Icons.pending
+                        : ticket.isResolved
+                            ? Icons.check_circle
+                            : Icons.cancel,
+                    color: Colors.white,
+                  ),
+                ),
+                title: Text(
+                  ticket.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (ticket.taskTitle != null)
+                      Text('Task: ${ticket.taskTitle}',
+                          style: const TextStyle(fontSize: 12)),
+                    Text(
+                      DateHelpers.formatDate(ticket.createdAt),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: ticket.isPending
+                            ? Colors.orange.withOpacity(0.1)
+                            : ticket.isResolved
+                                ? Colors.green.withOpacity(0.1)
+                                : Colors.red.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        ticket.status.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: ticket.isPending
+                              ? Colors.orange
+                              : ticket.isResolved
+                                  ? Colors.green
+                                  : Colors.red,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/defect/${ticket.id}'),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -522,7 +680,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _buildConversationTile(ConversationModel conversation, UserModel currentUser) {
+  Widget _buildConversationTile(
+      ConversationModel conversation, UserModel currentUser) {
     final otherName = conversation.getOtherParticipantName(currentUser.uid);
     final unreadCount = conversation.getUnreadCountForUser(currentUser.uid);
     final hasUnread = unreadCount > 0;
@@ -533,7 +692,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         backgroundColor: AppTheme.primaryColor,
         child: Text(
           otherName.isNotEmpty ? otherName[0].toUpperCase() : '?',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style:
+              const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
       title: Row(
@@ -641,7 +801,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to start conversation', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to start conversation',
+            isError: true);
       }
     }
   }

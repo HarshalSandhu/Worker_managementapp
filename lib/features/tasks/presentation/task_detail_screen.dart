@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:html' as html;
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../domain/task_model.dart';
@@ -99,7 +101,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   bool _canEditTask(TaskModel task) {
     final user = context.read<AuthService>().currentUserModel;
     if (user == null) return false;
-    return user.isAdmin || user.isManager || task.assignedBy == user.uid;
+    return user.isAdmin || user.isManager || task.adminName == user.name;
   }
 
   Widget _buildTaskHeader(TaskModel task) {
@@ -129,7 +131,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             StatusChip(status: task.status),
             if (task.isOverdue)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppTheme.errorColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
@@ -137,7 +140,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.warning_amber, size: 14, color: AppTheme.errorColor),
+                    Icon(Icons.warning_amber,
+                        size: 14, color: AppTheme.errorColor),
                     const SizedBox(width: 4),
                     Text(
                       'Overdue',
@@ -179,10 +183,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             border: Border.all(color: Colors.grey.shade300),
           ),
           child: Text(
-            task.description.isEmpty ? 'No description provided' : task.description,
+            task.description.isEmpty
+                ? 'No description provided'
+                : task.description,
             style: TextStyle(
               fontSize: 15,
-              color: task.description.isEmpty ? Colors.grey.shade500 : Colors.black87,
+              color: task.description.isEmpty
+                  ? Colors.grey.shade500
+                  : Colors.black87,
               height: 1.5,
             ),
           ),
@@ -201,13 +209,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             _buildMetadataRow(
               Icons.person_outline,
               'Assigned To',
-              task.assignedToName ?? 'Unknown',
+              task.workerName ?? 'Unknown',
             ),
             const Divider(),
             _buildMetadataRow(
               Icons.person_add_outlined,
               'Assigned By',
-              task.assignedByName ?? 'Unknown',
+              task.adminName ?? 'Unknown',
             ),
             if (task.deadline != null) ...[
               const Divider(),
@@ -236,7 +244,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     );
   }
 
-  Widget _buildMetadataRow(IconData icon, String label, String value, {Color? valueColor}) {
+  Widget _buildMetadataRow(IconData icon, String label, String value,
+      {Color? valueColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -322,54 +331,203 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Widget _buildAttachmentItem(TaskAttachment attachment) {
-    final isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp']
-        .contains(attachment.type.toLowerCase());
+    final isImage = attachment.type == 'image';
 
-    return Container(
-      width: 100,
-      margin: const EdgeInsets.only(right: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: isImage
-            ? CachedNetworkImage(
-                imageUrl: attachment.url,
-                fit: BoxFit.cover,
-                placeholder: (context, url) => Container(
-                  color: Colors.grey.shade200,
-                  child: const Center(child: CircularProgressIndicator()),
-                ),
-                errorWidget: (context, url, error) => Container(
-                  color: Colors.grey.shade200,
-                  child: const Icon(Icons.error),
-                ),
-              )
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    _getFileIcon(attachment.type),
-                    size: 32,
-                    color: Colors.grey.shade600,
-                  ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      attachment.name,
-                      style: const TextStyle(fontSize: 10),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
+    return GestureDetector(
+      onTap: () => _showAttachmentOptions(attachment),
+      child: Container(
+        width: 100,
+        margin: const EdgeInsets.only(right: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(
+            children: [
+              isImage
+                  ? CachedNetworkImage(
+                      imageUrl: attachment.url,
+                      fit: BoxFit.cover,
+                      width: 100,
+                      height: 100,
+                      placeholder: (context, url) => Container(
+                        color: Colors.grey.shade200,
+                        child: const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) => Container(
+                        color: Colors.grey.shade200,
+                        child: const Icon(Icons.error, size: 32),
+                      ),
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _getFileIcon(attachment.type),
+                          size: 32,
+                          color: Colors.grey.shade600,
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            attachment.name,
+                            style: const TextStyle(fontSize: 10),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
                     ),
+              Positioned(
+                right: 4,
+                bottom: 4,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(4),
                   ),
-                ],
+                  child: const Icon(
+                    Icons.open_in_new,
+                    size: 12,
+                    color: Colors.white,
+                  ),
+                ),
               ),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  Future<void> _showAttachmentOptions(TaskAttachment attachment) async {
+    final isImage = attachment.type == 'image';
+
+    await showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (isImage)
+                ListTile(
+                  leading: const Icon(Icons.fullscreen),
+                  title: const Text('View Full Size'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _showImagePreview(attachment);
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: const Text('Copy Link'),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: attachment.url));
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Link copied to clipboard')),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.download),
+                title: const Text('Download'),
+                subtitle: Text(_formatFileSize(attachment.size)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _downloadFile(attachment);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showImagePreview(TaskAttachment attachment) async {
+    await showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                child: CachedNetworkImage(
+                  imageUrl: attachment.url,
+                  fit: BoxFit.contain,
+                  placeholder: (context, url) => const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                  errorWidget: (context, url, error) => const Icon(
+                    Icons.error,
+                    size: 64,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 32),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadFile(TaskAttachment attachment) async {
+    try {
+      html.AnchorElement(href: attachment.url)
+        ..setAttribute('download', attachment.name)
+        ..click();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to download: $e')),
+        );
+      }
+    }
+  }
+
+  String _formatFileSize(int? bytes) {
+    if (bytes == null) return 'Unknown size';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   IconData _getFileIcon(String type) {
@@ -408,8 +566,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Widget _buildStatusUpdate(TaskModel task) {
     final user = context.read<AuthService>().currentUserModel;
-    final canUpdateStatus = user != null && 
-        (task.assignedTo == user.uid || user.isManager || user.isAdmin);
+    final canUpdateStatus = user != null &&
+        (task.workerName == user.name || user.isManager || user.isAdmin);
 
     if (!canUpdateStatus) return const SizedBox.shrink();
 
@@ -425,13 +583,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           _buildPendingRequestCard(task),
           const SizedBox(height: 20),
         ],
-        
+
         // Show pending request status for worker
         if (isWorker && task.hasStatusChangeRequest) ...[
           _buildWorkerPendingRequestCard(task),
           const SizedBox(height: 20),
         ],
-        
+
         Row(
           children: [
             const Text(
@@ -444,7 +602,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             if (isWorker) ...[
               const SizedBox(width: 8),
               Tooltip(
-                message: 'You can only move status forward. To revert, request admin.',
+                message:
+                    'You can only move status forward. To revert, request admin.',
                 child: Icon(
                   Icons.info_outline,
                   size: 18,
@@ -458,18 +617,22 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         Row(
           children: TaskStatus.all.map((status) {
             final isSelected = task.status == status;
-            final canUpdate = isAdminOrManager || _canWorkerUpdateToStatus(task.status, status);
+            final canUpdate = isAdminOrManager ||
+                _canWorkerUpdateToStatus(task.status, status);
             return Expanded(
               child: Padding(
                 padding: EdgeInsets.only(
                   right: status != TaskStatus.all.last ? 8 : 0,
                 ),
-                child: _buildStatusButton(task, status, isSelected, canUpdate, isWorker),
+                child: _buildStatusButton(
+                    task, status, isSelected, canUpdate, isWorker),
               ),
             );
           }).toList(),
         ),
-        if (isWorker && task.status != 'pending' && !task.hasStatusChangeRequest) ...[
+        if (isWorker &&
+            task.status != 'pending' &&
+            !task.hasStatusChangeRequest) ...[
           const SizedBox(height: 16),
           _buildRequestStatusChangeButton(task),
         ],
@@ -483,7 +646,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.orange.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.5), width: 2),
+        border:
+            Border.all(color: Colors.orange.withValues(alpha: 0.5), width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,7 +661,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                   color: Colors.orange.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.pending_actions, color: Colors.orange, size: 24),
+                child: const Icon(Icons.pending_actions,
+                    color: Colors.orange, size: 24),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -513,10 +678,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          _buildRequestInfoRow('Requested by', task.requestedByName ?? 'Unknown'),
+          _buildRequestInfoRow(
+              'Requested by', task.requestedByName ?? 'Unknown'),
           const SizedBox(height: 8),
           _buildRequestInfoRow(
-            'Requested status', 
+            'Requested status',
             TaskStatus.displayName(task.requestedStatus ?? ''),
           ),
           if (task.requestReason != null && task.requestReason!.isNotEmpty) ...[
@@ -525,7 +691,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ],
           if (task.requestedAt != null) ...[
             const SizedBox(height: 8),
-            _buildRequestInfoRow('Requested', DateHelpers.formatRelativeDate(task.requestedAt!)),
+            _buildRequestInfoRow(
+                'Requested', DateHelpers.formatRelativeDate(task.requestedAt!)),
           ],
           const SizedBox(height: 16),
           Row(
@@ -642,7 +809,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successColor),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.successColor),
             child: const Text('Approve'),
           ),
         ],
@@ -660,13 +828,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         'requestedByName': null,
         'requestedAt': null,
       });
-      
+
       if (mounted) {
         UiHelpers.showSnackBar(context, 'Request approved. Status updated.');
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to approve request', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to approve request',
+            isError: true);
       }
     }
   }
@@ -676,7 +845,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Reject Request'),
-        content: const Text('Are you sure you want to reject this status change request?'),
+        content: const Text(
+            'Are you sure you want to reject this status change request?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -684,7 +854,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.errorColor),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: AppTheme.errorColor),
             child: const Text('Reject'),
           ),
         ],
@@ -701,13 +872,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         'requestedByName': null,
         'requestedAt': null,
       });
-      
+
       if (mounted) {
         UiHelpers.showSnackBar(context, 'Request rejected.');
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to reject request', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to reject request',
+            isError: true);
       }
     }
   }
@@ -831,11 +1003,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     reasonController.dispose();
 
     if (result != null) {
-      await _submitStatusChangeRequest(task, result['status']!, result['reason'] ?? '');
+      await _submitStatusChangeRequest(
+          task, result['status']!, result['reason'] ?? '');
     }
   }
 
-  Future<void> _submitStatusChangeRequest(TaskModel task, String requestedStatus, String reason) async {
+  Future<void> _submitStatusChangeRequest(
+      TaskModel task, String requestedStatus, String reason) async {
     final user = context.read<AuthService>().currentUserModel;
     final firestoreService = context.read<FirestoreService>();
 
@@ -852,18 +1026,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
       if (mounted) {
         UiHelpers.showSnackBar(
-          context, 
+          context,
           'Request submitted. Admin will review it.',
         );
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to submit request: $e', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to submit request: $e',
+            isError: true);
       }
     }
   }
 
-  Widget _buildStatusButton(TaskModel task, String status, bool isSelected, bool canUpdate, bool isWorker) {
+  Widget _buildStatusButton(TaskModel task, String status, bool isSelected,
+      bool canUpdate, bool isWorker) {
     Color backgroundColor;
     Color textColor;
 
@@ -903,7 +1079,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           decoration: BoxDecoration(
             color: backgroundColor,
             borderRadius: BorderRadius.circular(8),
-            border: isSelected ? null : Border.all(color: textColor.withValues(alpha: 0.3)),
+            border: isSelected
+                ? null
+                : Border.all(color: textColor.withValues(alpha: 0.3)),
           ),
           child: Column(
             children: [
@@ -933,7 +1111,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Future<void> _updateTaskStatus(String taskId, String status) async {
     final statusDisplayName = TaskStatus.displayName(status);
-    
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -962,11 +1140,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     try {
       await context.read<FirestoreService>().updateTaskStatus(taskId, status);
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Status updated to "$statusDisplayName"');
+        UiHelpers.showSnackBar(
+            context, 'Status updated to "$statusDisplayName"');
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to update status', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to update status',
+            isError: true);
       }
     }
   }
@@ -1027,7 +1207,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
             return Column(
               mainAxisSize: MainAxisSize.min,
-              children: comments.map((comment) => _buildCommentItem(comment)).toList(),
+              children: comments
+                  .map((comment) => _buildCommentItem(comment))
+                  .toList(),
             );
           },
         ),
@@ -1069,7 +1251,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 radius: 14,
                 backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
                 child: Text(
-                  comment.userName.isNotEmpty ? comment.userName[0].toUpperCase() : '?',
+                  comment.userName.isNotEmpty
+                      ? comment.userName[0].toUpperCase()
+                      : '?',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -1106,7 +1290,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           Text(
             comment.text,
             style: const TextStyle(
-              fontSize: 14, 
+              fontSize: 14,
               height: 1.4,
               color: Colors.black87,
             ),
@@ -1201,7 +1385,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       }
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to send comment', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to send comment',
+            isError: true);
       }
     }
 

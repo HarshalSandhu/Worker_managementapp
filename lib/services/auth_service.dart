@@ -10,7 +10,7 @@ import '../core/constants/app_constants.dart';
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  
+
   User? _firebaseUser;
   UserModel? _currentUserModel;
   bool _isLoading = true;
@@ -18,7 +18,7 @@ class AuthService extends ChangeNotifier {
   String? _verificationId;
   int? _resendToken;
   bool _isVerifyingPhone = false;
-  
+
   // Real-time listener for user document changes
   StreamSubscription<DocumentSnapshot>? _userDocSubscription;
 
@@ -29,7 +29,7 @@ class AuthService extends ChangeNotifier {
   String? get error => _error;
   String? get verificationId => _verificationId;
   bool get isVerifyingPhone => _isVerifyingPhone;
-  
+
   void triggerRouterRedirect() {
     notifyListeners();
   }
@@ -58,32 +58,34 @@ class AuthService extends ChangeNotifier {
   void _startUserDocListener(String uid) {
     // Cancel any existing listener
     _stopUserDocListener();
-    
+
     _userDocSubscription = _firestore
         .collection(AppConstants.usersCollection)
         .doc(uid)
         .snapshots()
         .listen(
-          (doc) {
-            if (doc.exists) {
-              final newUserModel = UserModel.fromFirestore(doc);
-              // Only notify if data actually changed
-              if (_currentUserModel?.subscriptionPlan != newUserModel.subscriptionPlan ||
-                  _currentUserModel?.status != newUserModel.status ||
-                  _currentUserModel?.name != newUserModel.name) {
-                debugPrint('User data updated: subscriptionPlan=${newUserModel.subscriptionPlan}');
-              }
-              _currentUserModel = newUserModel;
-              notifyListeners();
-            } else {
-              _currentUserModel = null;
-              notifyListeners();
-            }
-          },
-          onError: (e) {
-            debugPrint('Error listening to user document: $e');
-          },
-        );
+      (doc) {
+        if (doc.exists) {
+          final newUserModel = UserModel.fromFirestore(doc);
+          // Only notify if data actually changed
+          if (_currentUserModel?.subscriptionPlan !=
+                  newUserModel.subscriptionPlan ||
+              _currentUserModel?.status != newUserModel.status ||
+              _currentUserModel?.name != newUserModel.name) {
+            debugPrint(
+                'User data updated: subscriptionPlan=${newUserModel.subscriptionPlan}');
+          }
+          _currentUserModel = newUserModel;
+          notifyListeners();
+        } else {
+          _currentUserModel = null;
+          notifyListeners();
+        }
+      },
+      onError: (e) {
+        debugPrint('Error listening to user document: $e');
+      },
+    );
   }
 
   // Stop listening to user document changes
@@ -94,11 +96,25 @@ class AuthService extends ChangeNotifier {
 
   Future<void> _fetchUserModel(String uid) async {
     try {
-      final doc = await _firestore
+      // First try to get by document ID
+      var doc = await _firestore
           .collection(AppConstants.usersCollection)
           .doc(uid)
           .get();
-      
+
+      // If not found, try to query by uid field
+      if (!doc.exists) {
+        final querySnapshot = await _firestore
+            .collection(AppConstants.usersCollection)
+            .where('uid', isEqualTo: uid)
+            .limit(1)
+            .get();
+
+        if (querySnapshot.docs.isNotEmpty) {
+          doc = querySnapshot.docs.first;
+        }
+      }
+
       if (doc.exists) {
         _currentUserModel = UserModel.fromFirestore(doc);
       } else {
@@ -146,7 +162,8 @@ class AuthService extends ChangeNotifier {
       debugPrint('SendOtp: Matching workers = ${matchingWorker.length}');
 
       if (matchingWorker.isEmpty) {
-        _error = 'Phone number not registered. Please contact your administrator.';
+        _error =
+            'Phone number not registered. Please contact your administrator.';
         _isLoading = false;
         notifyListeners();
         return;
@@ -190,7 +207,7 @@ class AuthService extends ChangeNotifier {
         },
         forceResendingToken: _resendToken,
       );
-      
+
       // Wait for one of the callbacks to fire
       await completer.future;
       debugPrint('SendOtp: verifyPhoneNumber callback received');
@@ -218,7 +235,7 @@ class AuthService extends ChangeNotifier {
         verificationId: _verificationId!,
         smsCode: otp,
       );
-      
+
       await _signInWithCredential(credential);
       return true;
     } catch (e) {
@@ -234,10 +251,10 @@ class AuthService extends ChangeNotifier {
     try {
       final userCredential = await _auth.signInWithCredential(credential);
       _firebaseUser = userCredential.user;
-      
+
       if (_firebaseUser != null) {
         final profileFound = await _createOrUpdateWorkerProfile(_firebaseUser!);
-        
+
         if (!profileFound) {
           // Worker not registered - sign out and show error
           await _auth.signOut();
@@ -248,10 +265,10 @@ class AuthService extends ChangeNotifier {
           notifyListeners();
           return;
         }
-        
+
         await _fetchUserModel(_firebaseUser!.uid);
       }
-      
+
       _isLoading = false;
       _isVerifyingPhone = false;
       _verificationId = null;
@@ -291,18 +308,50 @@ class AuthService extends ChangeNotifier {
       // Found existing profile - update it with Firebase Auth UID
       final existingDoc = matchingDocs.first;
       final existingUid = existingDoc.id;
-      
+      final existingData = existingDoc.data();
+
       if (existingUid != user.uid) {
-        // Need to move the document to use Firebase Auth UID
-        final existingData = existingDoc.data();
+        // Update all tasks assignedTo from old UID to new UID
+        final tasksSnapshot = await _firestore
+            .collection('tasks')
+            .where('assignedTo', isEqualTo: existingUid)
+            .get();
+
+        final batch = _firestore.batch();
+        for (final taskDoc in tasksSnapshot.docs) {
+          batch.update(taskDoc.reference, {'assignedTo': user.uid});
+        }
+        if (tasksSnapshot.docs.isNotEmpty) {
+          await batch.commit();
+          debugPrint(
+              'Updated ${tasksSnapshot.docs.length} tasks with new worker UID');
+        }
+
+        // Update all defects reportedBy from old UID to new UID
+        final defectsSnapshot = await _firestore
+            .collection('defects')
+            .where('reportedBy', isEqualTo: existingUid)
+            .get();
+
+        final defectBatch = _firestore.batch();
+        for (final defectDoc in defectsSnapshot.docs) {
+          defectBatch.update(defectDoc.reference, {'reportedBy': user.uid});
+        }
+        if (defectsSnapshot.docs.isNotEmpty) {
+          await defectBatch.commit();
+          debugPrint(
+              'Updated ${defectsSnapshot.docs.length} defects with new worker UID');
+        }
+
+        // Update existing data and create new document
         existingData['uid'] = user.uid;
-        
+
         // Create new document with Firebase Auth UID
         await _firestore
             .collection(AppConstants.usersCollection)
             .doc(user.uid)
             .set(existingData);
-        
+
         // Delete old document
         await _firestore
             .collection(AppConstants.usersCollection)
@@ -313,18 +362,18 @@ class AuthService extends ChangeNotifier {
     }
 
     // Check if profile already exists with the correct UID
-    final docRef = _firestore
-        .collection(AppConstants.usersCollection)
-        .doc(user.uid);
-    
+    final docRef =
+        _firestore.collection(AppConstants.usersCollection).doc(user.uid);
+
     final doc = await docRef.get();
-    
+
     if (doc.exists) {
       return true;
     }
 
     // No worker profile found - worker was not registered by admin
-    _error = 'Worker not registered. Please contact your administrator to create your account.';
+    _error =
+        'Worker not registered. Please contact your administrator to create your account.';
     return false;
   }
 
@@ -338,12 +387,12 @@ class AuthService extends ChangeNotifier {
         email: email,
         password: password,
       );
-      
+
       _firebaseUser = userCredential.user;
-      
+
       if (_firebaseUser != null) {
         await _fetchUserModel(_firebaseUser!.uid);
-        
+
         if (_currentUserModel == null) {
           _error = 'User profile not found. Please contact administrator.';
           await _auth.signOut();
@@ -352,9 +401,10 @@ class AuthService extends ChangeNotifier {
           notifyListeners();
           return false;
         }
-        
+
         if (_currentUserModel!.role == 'worker') {
-          _error = 'Workers must use phone authentication. Please use the mobile app.';
+          _error =
+              'Workers must use phone authentication. Please use the mobile app.';
           await _auth.signOut();
           _firebaseUser = null;
           _currentUserModel = null;
@@ -363,7 +413,7 @@ class AuthService extends ChangeNotifier {
           return false;
         }
       }
-      
+
       _isLoading = false;
       notifyListeners();
       return true;
@@ -397,9 +447,9 @@ class AuthService extends ChangeNotifier {
         email: email,
         password: password,
       );
-      
+
       final user = userCredential.user;
-      
+
       if (user != null) {
         final newUser = UserModel(
           uid: user.uid,
@@ -411,13 +461,13 @@ class AuthService extends ChangeNotifier {
           createdAt: DateTime.now(),
           status: 'active',
         );
-        
+
         await _firestore
             .collection(AppConstants.usersCollection)
             .doc(user.uid)
             .set(newUser.toFirestore());
       }
-      
+
       _isLoading = false;
       notifyListeners();
       return true;
@@ -441,7 +491,7 @@ class AuthService extends ChangeNotifier {
     try {
       // Stop listening to user document changes
       _stopUserDocListener();
-      
+
       await _auth.signOut();
       _firebaseUser = null;
       _currentUserModel = null;
@@ -451,7 +501,7 @@ class AuthService extends ChangeNotifier {
     } catch (e) {
       _error = 'Sign out failed: $e';
     }
-    
+
     _isLoading = false;
     notifyListeners();
   }
@@ -463,7 +513,7 @@ class AuthService extends ChangeNotifier {
 
     try {
       final normalizedPhone = _normalizePhoneNumber(phoneNumber);
-      
+
       // Query for worker with this phone number
       final allWorkers = await _firestore
           .collection(AppConstants.usersCollection)
@@ -478,7 +528,8 @@ class AuthService extends ChangeNotifier {
       }).toList();
 
       if (matchingDocs.isEmpty) {
-        _error = 'Phone number not registered. Please contact your administrator.';
+        _error =
+            'Phone number not registered. Please contact your administrator.';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -487,7 +538,7 @@ class AuthService extends ChangeNotifier {
       final workerDoc = matchingDocs.first;
       final workerData = workerDoc.data();
       final workerId = workerDoc.id;
-      
+
       // Check if account is locked
       final lockedUntilTimestamp = workerData['lockedUntil'];
       if (lockedUntilTimestamp != null) {
@@ -497,16 +548,17 @@ class AuthService extends ChangeNotifier {
         } else {
           lockedUntil = DateTime.now();
         }
-        
+
         if (DateTime.now().isBefore(lockedUntil)) {
-          final remainingMinutes = lockedUntil.difference(DateTime.now()).inMinutes + 1;
+          final remainingMinutes =
+              lockedUntil.difference(DateTime.now()).inMinutes + 1;
           _error = 'Account locked. Try again in $remainingMinutes minute(s).';
           _isLoading = false;
           notifyListeners();
           return false;
         }
       }
-      
+
       // Check if account is active
       if (workerData['status'] != 'active') {
         _error = 'Account is inactive. Please contact your administrator.';
@@ -514,7 +566,7 @@ class AuthService extends ChangeNotifier {
         notifyListeners();
         return false;
       }
-      
+
       // Verify PIN
       final storedPinHash = workerData['pinHash'] as String?;
       if (storedPinHash == null) {
@@ -523,14 +575,16 @@ class AuthService extends ChangeNotifier {
         notifyListeners();
         return false;
       }
-      
+
       final enteredPinHash = sha256.convert(utf8.encode(pin)).toString();
-      
+
       if (enteredPinHash != storedPinHash) {
         // Increment failed attempts
         final failedAttempts = (workerData['failedLoginAttempts'] ?? 0) + 1;
-        final updateData = <String, dynamic>{'failedLoginAttempts': failedAttempts};
-        
+        final updateData = <String, dynamic>{
+          'failedLoginAttempts': failedAttempts
+        };
+
         // Lock account after 5 failed attempts for 15 minutes
         if (failedAttempts >= 5) {
           updateData['lockedUntil'] = Timestamp.fromDate(
@@ -540,28 +594,28 @@ class AuthService extends ChangeNotifier {
         } else {
           _error = 'Invalid PIN. ${5 - failedAttempts} attempts remaining.';
         }
-        
+
         await _firestore
             .collection(AppConstants.usersCollection)
             .doc(workerId)
             .update(updateData);
-        
+
         _isLoading = false;
         notifyListeners();
         return false;
       }
-      
+
       // PIN is correct - sign in anonymously and link to worker profile
       final userCredential = await _auth.signInAnonymously();
       _firebaseUser = userCredential.user;
-      
+
       if (_firebaseUser != null) {
         // Reset failed attempts and update UID
         final updateData = {
           'failedLoginAttempts': 0,
           'lockedUntil': FieldValue.delete(),
         };
-        
+
         // If worker doc ID is different from Firebase Auth UID, migrate the data
         if (workerId != _firebaseUser!.uid) {
           // Copy worker data to new document with Firebase Auth UID
@@ -569,12 +623,12 @@ class AuthService extends ChangeNotifier {
           newWorkerData['uid'] = _firebaseUser!.uid;
           newWorkerData['failedLoginAttempts'] = 0;
           newWorkerData.remove('lockedUntil');
-          
+
           await _firestore
               .collection(AppConstants.usersCollection)
               .doc(_firebaseUser!.uid)
               .set(newWorkerData);
-          
+
           // Delete old document
           await _firestore
               .collection(AppConstants.usersCollection)
@@ -586,11 +640,11 @@ class AuthService extends ChangeNotifier {
               .doc(workerId)
               .update(updateData);
         }
-        
+
         // Fetch the user model
         await _fetchUserModel(_firebaseUser!.uid);
       }
-      
+
       _isLoading = false;
       notifyListeners();
       return true;
@@ -620,13 +674,13 @@ class AuthService extends ChangeNotifier {
 
   Future<void> updateFcmToken(String token) async {
     if (_firebaseUser == null) return;
-    
+
     try {
       await _firestore
           .collection(AppConstants.usersCollection)
           .doc(_firebaseUser!.uid)
           .update({'fcmToken': token});
-      
+
       if (_currentUserModel != null) {
         _currentUserModel = _currentUserModel!.copyWith(fcmToken: token);
         notifyListeners();
@@ -641,7 +695,7 @@ class AuthService extends ChangeNotifier {
     String? profileImageUrl,
   }) async {
     if (_firebaseUser == null || _currentUserModel == null) return;
-    
+
     _isLoading = true;
     notifyListeners();
 
@@ -649,17 +703,17 @@ class AuthService extends ChangeNotifier {
       final updates = <String, dynamic>{};
       if (name != null) updates['name'] = name;
       if (profileImageUrl != null) updates['profileImageUrl'] = profileImageUrl;
-      
+
       await _firestore
           .collection(AppConstants.usersCollection)
           .doc(_firebaseUser!.uid)
           .update(updates);
-      
+
       _currentUserModel = _currentUserModel!.copyWith(
         name: name ?? _currentUserModel!.name,
         profileImageUrl: profileImageUrl ?? _currentUserModel!.profileImageUrl,
       );
-      
+
       _isLoading = false;
       notifyListeners();
     } catch (e) {
@@ -676,7 +730,7 @@ class AuthService extends ChangeNotifier {
 
   Future<void> refreshUserData() async {
     if (_firebaseUser == null) return;
-    
+
     try {
       await _fetchUserModel(_firebaseUser!.uid);
       notifyListeners();

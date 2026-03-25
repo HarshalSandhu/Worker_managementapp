@@ -24,14 +24,14 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _selectedNavIndex = 0;
-  
+
   // Search and filter state for tasks
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String _filterStatus = 'all';
   String _filterPriority = 'all';
   String? _filterWorkerId;
-  
+
   // Unread message count
   int _unreadMessageCount = 0;
   StreamSubscription<int>? _unreadCountSubscription;
@@ -45,13 +45,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void _initUnreadCount() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      
+
       final authService = context.read<AuthService>();
       final chatService = context.read<ChatService>();
       final currentUser = authService.currentUserModel;
-      
+
       if (currentUser != null) {
-        _unreadCountSubscription = chatService.getTotalUnreadCount(currentUser.uid).listen(
+        _unreadCountSubscription =
+            chatService.getTotalUnreadCount(currentUser.uid).listen(
           (count) {
             if (mounted) {
               setState(() => _unreadMessageCount = count);
@@ -124,16 +125,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 24),
           _buildNavHeader(),
           const SizedBox(height: 32),
-          _buildNavItem(0, Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
+          _buildNavItem(
+              0, Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
           _buildNavItem(1, Icons.task_outlined, Icons.task, 'All Tasks'),
           _buildNavItem(2, Icons.people_outline, Icons.people, 'Workers'),
-          _buildNavItem(3, Icons.manage_accounts_outlined, Icons.manage_accounts, 'User Management'),
-          _buildNavItem(4, Icons.bar_chart_outlined, Icons.bar_chart, 'Reports'),
+          _buildNavItem(3, Icons.manage_accounts_outlined,
+              Icons.manage_accounts, 'User Management'),
+          _buildNavItem(
+              4, Icons.bar_chart_outlined, Icons.bar_chart, 'Reports'),
           _buildNavItem(5, Icons.chat_outlined, Icons.chat, 'Messages'),
           const Spacer(),
           _buildSubscriptionBadge(),
           const SizedBox(height: 8),
-          _buildNavItem(6, Icons.notifications_outlined, Icons.notifications, 'Notifications'),
+          _buildNavItem(6, Icons.notifications_outlined, Icons.notifications,
+              'Notifications'),
           _buildNavItem(7, Icons.settings_outlined, Icons.settings, 'Settings'),
           const Divider(),
           _buildLogoutButton(),
@@ -191,7 +196,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, IconData selectedIcon, String label) {
+  Widget _buildNavItem(
+      int index, IconData icon, IconData selectedIcon, String label) {
     final isSelected = _selectedNavIndex == index;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -229,7 +235,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: ListTile(
         leading: const Icon(Icons.logout, color: Colors.red),
-        title: const Text('Logout', style: TextStyle(color: Colors.red, fontSize: 14)),
+        title: const Text('Logout',
+            style: TextStyle(color: Colors.red, fontSize: 14)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         onTap: _handleLogout,
       ),
@@ -242,7 +249,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     final planName = user.subscriptionInfo.name;
     final isExpired = user.isSubscriptionExpired;
-    
+
     Color badgeColor;
     switch (user.subscriptionPlan) {
       case 'enterprise':
@@ -437,7 +444,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final bottomNavIndices = [0, 1, 3, 5];
     final currentBottomIndex = bottomNavIndices.indexOf(_selectedNavIndex);
     final safeBottomIndex = currentBottomIndex >= 0 ? currentBottomIndex : 0;
-    
+
     return NavigationBar(
       selectedIndex: safeBottomIndex,
       onDestinationSelected: (index) {
@@ -499,7 +506,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 800;
-        
+
         return SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -542,9 +549,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final crossAxisCount = width > 1000 ? 5 : width > 600 ? 3 : 2;
+        final crossAxisCount = width > 1000
+            ? 5
+            : width > 600
+                ? 3
+                : 2;
         final aspectRatio = width > 600 ? 1.4 : 1.6;
-        
+
         return GridView.count(
           crossAxisCount: crossAxisCount,
           shrinkWrap: true,
@@ -553,18 +564,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           crossAxisSpacing: 12,
           childAspectRatio: aspectRatio,
           children: [
-            _buildStatCard('Total Users', '${(stats['totalWorkers'] ?? 0) + 1}', Icons.people, Colors.indigo),
-            _buildStatCard('Workers', '${stats['totalWorkers'] ?? 0}', Icons.engineering, AppTheme.primaryColor),
-            _buildStatCard('Total Tasks', '${stats['totalTasks'] ?? 0}', Icons.task_alt, Colors.teal),
-            _buildStatCard('Completed', '${stats['completed'] ?? 0}', Icons.check_circle, AppTheme.successColor),
-            _buildStatCard('Overdue', '${stats['overdue'] ?? 0}', Icons.warning, AppTheme.errorColor),
+            _buildStatCard('Total Users', '${(stats['totalWorkers'] ?? 0) + 1}',
+                Icons.people, Colors.indigo),
+            _buildStatCard('Workers', '${stats['totalWorkers'] ?? 0}',
+                Icons.engineering, AppTheme.primaryColor),
+            _buildStatCard('Total Tasks', '${stats['totalTasks'] ?? 0}',
+                Icons.task_alt, Colors.teal),
+            _buildStatCard('Completed', '${stats['completed'] ?? 0}',
+                Icons.check_circle, AppTheme.successColor),
+            _buildStatCard('Overdue', '${stats['overdue'] ?? 0}', Icons.warning,
+                AppTheme.errorColor),
           ],
         );
       },
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
+  Widget _buildStatCard(
+      String title, String value, IconData icon, Color color) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -649,7 +666,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 }
 
                 return Column(
-                  children: tasks.map((task) => _buildTaskListItem(task)).toList(),
+                  children:
+                      tasks.map((task) => _buildTaskListItem(task)).toList(),
                 );
               },
             ),
@@ -677,7 +695,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(task.assignedToName ?? 'Unassigned'),
+      subtitle: Text(task.workerName ?? 'Unassigned'),
       trailing: StatusChip(status: task.status),
       onTap: () => context.push('/task/${task.id}'),
     );
@@ -715,6 +733,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               'Manage Users',
               () => setState(() => _selectedNavIndex = 3),
             ),
+            _buildQuickAction(
+              Icons.warning,
+              'View Tickets',
+              () => context.push('/defects'),
+            ),
             const Divider(),
             _buildQuickAction(
               Icons.sync,
@@ -740,7 +763,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final confirmed = await UiHelpers.showConfirmDialog(
       context,
       title: 'Migrate Data',
-      message: 'This will assign all existing users and tasks (without an admin) to your account. Continue?',
+      message:
+          'This will assign all existing users and tasks (without an admin) to your account. Continue?',
       confirmText: 'Migrate',
     );
 
@@ -748,9 +772,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     try {
       UiHelpers.showSnackBar(context, 'Migrating data...');
-      
+
       final result = await firestoreService.migrateDataToAdmin(adminId);
-      
+
       if (mounted) {
         UiHelpers.showSnackBar(
           context,
@@ -786,21 +810,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final firestoreService = context.read<FirestoreService>();
     final authService = context.read<AuthService>();
     final adminId = authService.currentUserModel?.uid ?? '';
-    
+
     debugPrint('_buildAllTasksView: adminId = $adminId');
 
     return StreamBuilder<List<TaskModel>>(
       stream: firestoreService.allTasksStream(adminId: adminId),
       builder: (context, snapshot) {
-        debugPrint('_buildAllTasksView: connectionState = ${snapshot.connectionState}');
+        debugPrint(
+            '_buildAllTasksView: connectionState = ${snapshot.connectionState}');
         debugPrint('_buildAllTasksView: hasError = ${snapshot.hasError}');
         if (snapshot.hasError) {
           debugPrint('_buildAllTasksView: error = ${snapshot.error}');
           return Center(
-            child: Text('Error: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+            child: Text('Error: ${snapshot.error}',
+                style: const TextStyle(color: Colors.red)),
           );
         }
-        
+
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const LoadingWidget(message: 'Loading tasks...');
         }
@@ -826,28 +852,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (_searchQuery.isNotEmpty) {
             final query = _searchQuery.toLowerCase();
             final matchesTitle = task.title.toLowerCase().contains(query);
-            final matchesWorker = (task.assignedToName ?? '').toLowerCase().contains(query);
-            final matchesDescription = task.description.toLowerCase().contains(query);
+            final matchesWorker =
+                (task.workerName ?? '').toLowerCase().contains(query);
+            final matchesDescription =
+                task.description.toLowerCase().contains(query);
             if (!matchesTitle && !matchesWorker && !matchesDescription) {
               return false;
             }
           }
-          
+
           // Status filter
           if (_filterStatus != 'all' && task.status != _filterStatus) {
             return false;
           }
-          
+
           // Priority filter
           if (_filterPriority != 'all' && task.priority != _filterPriority) {
             return false;
           }
-          
+
           // Worker filter
-          if (_filterWorkerId != null && task.assignedTo != _filterWorkerId) {
+          if (_filterWorkerId != null && task.workerName != _filterWorkerId) {
             return false;
           }
-          
+
           return true;
         }).toList();
 
@@ -866,8 +894,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (_searchQuery.isNotEmpty || _filterStatus != 'all' || 
-                      _filterPriority != 'all' || _filterWorkerId != null) ...[
+                  if (_searchQuery.isNotEmpty ||
+                      _filterStatus != 'all' ||
+                      _filterPriority != 'all' ||
+                      _filterWorkerId != null) ...[
                     const SizedBox(width: 12),
                     TextButton.icon(
                       onPressed: _clearFilters,
@@ -923,8 +953,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     // Get unique workers from tasks for the dropdown
     final workerMap = <String, String>{};
     for (var task in allTasks) {
-      if (task.assignedTo.isNotEmpty && task.assignedToName != null) {
-        workerMap[task.assignedTo] = task.assignedToName!;
+      if (task.workerName.isNotEmpty && task.workerName != null) {
+        workerMap[task.workerName] = task.workerName!;
       }
     }
 
@@ -991,7 +1021,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           setState(() => _searchQuery = _searchController.text);
                         },
                         style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -1001,7 +1032,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ],
                   ),
                 ),
-                
+
                 // Status filter
                 SizedBox(
                   width: 160,
@@ -1019,16 +1050,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                     items: const [
                       DropdownMenuItem(value: 'all', child: Text('All Status')),
-                      DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                      DropdownMenuItem(value: 'in_progress', child: Text('In Progress')),
-                      DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                      DropdownMenuItem(
+                          value: 'pending', child: Text('Pending')),
+                      DropdownMenuItem(
+                          value: 'in_progress', child: Text('In Progress')),
+                      DropdownMenuItem(
+                          value: 'completed', child: Text('Completed')),
                     ],
                     onChanged: (value) {
                       setState(() => _filterStatus = value ?? 'all');
                     },
                   ),
                 ),
-                
+
                 // Priority filter
                 SizedBox(
                   width: 160,
@@ -1045,7 +1079,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'all', child: Text('All Priority')),
+                      DropdownMenuItem(
+                          value: 'all', child: Text('All Priority')),
                       DropdownMenuItem(value: 'high', child: Text('High')),
                       DropdownMenuItem(value: 'medium', child: Text('Medium')),
                       DropdownMenuItem(value: 'low', child: Text('Low')),
@@ -1055,7 +1090,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     },
                   ),
                 ),
-                
+
                 // Worker filter
                 SizedBox(
                   width: 200,
@@ -1072,7 +1107,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('All Workers')),
+                      const DropdownMenuItem(
+                          value: null, child: Text('All Workers')),
                       ...workerMap.entries.map((entry) {
                         return DropdownMenuItem(
                           value: entry.key,
@@ -1128,9 +1164,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             DataColumn(label: Text('Actions')),
           ],
           rows: sortedTasks.map((task) {
-            final statusColor = TaskStatusColors.getBackgroundColor(task.status);
-            final lightBgColor = TaskStatusColors.getLightBackgroundColor(task.status);
-            
+            final statusColor =
+                TaskStatusColors.getBackgroundColor(task.status);
+            final lightBgColor =
+                TaskStatusColors.getLightBackgroundColor(task.status);
+
             return DataRow(
               color: WidgetStateProperty.resolveWith<Color?>((states) {
                 return lightBgColor;
@@ -1155,11 +1193,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             task.title,
                             style: TextStyle(
                               fontWeight: FontWeight.w500,
-                              decoration: task.isCompleted 
-                                  ? TextDecoration.lineThrough 
+                              decoration: task.isCompleted
+                                  ? TextDecoration.lineThrough
                                   : null,
-                              color: task.isCompleted 
-                                  ? Colors.grey.shade600 
+                              color: task.isCompleted
+                                  ? Colors.grey.shade600
                                   : Colors.black87,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -1170,10 +1208,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   onTap: () => context.push('/task/${task.id}'),
                 ),
-                DataCell(Text(task.assignedToName ?? 'Unknown')),
+                DataCell(Text(task.workerName ?? 'Unknown')),
                 DataCell(
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: statusColor,
                       borderRadius: BorderRadius.circular(16),
@@ -1192,7 +1231,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 DataCell(
                   task.priorityOrder > 0
                       ? Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: Colors.grey.shade200,
                             borderRadius: BorderRadius.circular(12),
@@ -1225,8 +1265,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             Text(
                               DateHelpers.formatDate(task.deadline!),
                               style: TextStyle(
-                                color: task.isOverdue ? AppTheme.errorColor : null,
-                                fontWeight: task.isOverdue ? FontWeight.w600 : null,
+                                color:
+                                    task.isOverdue ? AppTheme.errorColor : null,
+                                fontWeight:
+                                    task.isOverdue ? FontWeight.w600 : null,
                               ),
                             ),
                           ],
@@ -1247,7 +1289,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       tooltip: 'Edit',
                     ),
                     IconButton(
-                      icon: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                      icon: Icon(Icons.delete_outline,
+                          size: 20, color: Colors.red.shade400),
                       onPressed: () => _deleteTask(task),
                       tooltip: 'Delete',
                     ),
@@ -1294,8 +1337,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final crossAxisCount = width > 1000 ? 3 : width > 600 ? 2 : 1;
-        
+        final crossAxisCount = width > 1000
+            ? 3
+            : width > 600
+                ? 2
+                : 1;
+
         return GridView.builder(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
@@ -1347,7 +1394,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                       Text(
                         worker.phone ?? worker.email ?? '',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade600),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                       ),
@@ -1355,7 +1403,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: worker.isActive
                         ? AppTheme.successColor.withValues(alpha: 0.2)
@@ -1365,7 +1414,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   child: Text(
                     worker.isActive ? 'Active' : 'Inactive',
                     style: TextStyle(
-                      color: worker.isActive ? AppTheme.successColor : Colors.grey,
+                      color:
+                          worker.isActive ? AppTheme.successColor : Colors.grey,
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1385,7 +1435,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       _buildWorkerStat('Tasks', '${stats['totalTasks'] ?? 0}'),
                       _buildWorkerStat('Done', '${stats['completed'] ?? 0}'),
-                      _buildWorkerStat('Rate', '${stats['completionRate'] ?? 0}%'),
+                      _buildWorkerStat(
+                          'Rate', '${stats['completionRate'] ?? 0}%'),
                     ],
                   );
                 },
@@ -1548,15 +1599,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildConversationsList(List<ConversationModel> conversations, UserModel currentUser) {
+  Widget _buildConversationsList(
+      List<ConversationModel> conversations, UserModel currentUser) {
     return Card(
       child: ListView.separated(
         itemCount: conversations.length,
         separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final conversation = conversations[index];
-          final otherName = conversation.getOtherParticipantName(currentUser.uid);
-          final unreadCount = conversation.getUnreadCountForUser(currentUser.uid);
+          final otherName =
+              conversation.getOtherParticipantName(currentUser.uid);
+          final unreadCount =
+              conversation.getUnreadCountForUser(currentUser.uid);
           final hasUnread = unreadCount > 0;
 
           return ListTile(
@@ -1564,7 +1618,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               backgroundColor: AppTheme.primaryColor,
               child: Text(
                 otherName.isNotEmpty ? otherName[0].toUpperCase() : '?',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ),
             title: Row(
@@ -1573,13 +1628,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   child: Text(
                     otherName,
                     style: TextStyle(
-                      fontWeight: hasUnread ? FontWeight.bold : FontWeight.normal,
+                      fontWeight:
+                          hasUnread ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
                 ),
                 if (hasUnread)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryColor,
                       borderRadius: BorderRadius.circular(12),
@@ -1601,7 +1658,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
+                      fontWeight:
+                          hasUnread ? FontWeight.w500 : FontWeight.normal,
                       color: hasUnread ? Colors.black87 : Colors.grey[600],
                     ),
                   )
@@ -1649,10 +1707,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     List<UserModel> workers = [];
 
     try {
-      workers = await firestoreService.getUsers(role: 'worker', adminId: adminId);
+      workers =
+          await firestoreService.getUsers(role: 'worker', adminId: adminId);
     } catch (e) {
       if (mounted) {
-        UiHelpers.showSnackBar(context, 'Failed to load workers: $e', isError: true);
+        UiHelpers.showSnackBar(context, 'Failed to load workers: $e',
+            isError: true);
       }
       return;
     }
@@ -1694,7 +1754,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 onTap: () async {
                   Navigator.pop(dialogContext);
 
-                  final conversation = await chatService.getOrCreateConversation(
+                  final conversation =
+                      await chatService.getOrCreateConversation(
                     currentUserId: currentUser.uid,
                     currentUserName: currentUser.name,
                     otherUserId: worker.uid,
@@ -1736,7 +1797,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         }
       } catch (e) {
         if (mounted) {
-          UiHelpers.showSnackBar(context, 'Failed to delete task', isError: true);
+          UiHelpers.showSnackBar(context, 'Failed to delete task',
+              isError: true);
         }
       }
     }
@@ -1750,7 +1812,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (user != null && user.isAdmin) {
       final workers = await firestoreService.getWorkers(adminId: user.uid);
       final maxWorkers = user.subscriptionFeatures.maxWorkers;
-      
+
       if (maxWorkers != -1 && workers.length >= maxWorkers) {
         if (mounted) {
           showDialog(
@@ -1873,9 +1935,12 @@ class UserManagementContent extends StatelessWidget {
                         children: [
                           CircleAvatar(
                             radius: 16,
-                            backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+                            backgroundColor:
+                                AppTheme.primaryColor.withValues(alpha: 0.2),
                             child: Text(
-                              user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
+                              user.name.isNotEmpty
+                                  ? user.name[0].toUpperCase()
+                                  : '?',
                               style: const TextStyle(
                                 color: AppTheme.primaryColor,
                                 fontWeight: FontWeight.bold,
@@ -1896,21 +1961,26 @@ class UserManagementContent extends StatelessWidget {
                         children: [
                           if (user.isWorker)
                             IconButton(
-                              icon: const Icon(Icons.lock_reset, size: 20, color: AppTheme.primaryColor),
+                              icon: const Icon(Icons.lock_reset,
+                                  size: 20, color: AppTheme.primaryColor),
                               tooltip: 'Reset PIN',
-                              onPressed: () => _showResetPinDialog(context, user),
+                              onPressed: () =>
+                                  _showResetPinDialog(context, user),
                             ),
                           IconButton(
                             icon: Icon(
                               user.isActive ? Icons.block : Icons.check_circle,
                               size: 20,
-                              color: user.isActive ? Colors.orange : AppTheme.successColor,
+                              color: user.isActive
+                                  ? Colors.orange
+                                  : AppTheme.successColor,
                             ),
                             tooltip: user.isActive ? 'Deactivate' : 'Activate',
                             onPressed: () => _toggleUserStatus(context, user),
                           ),
                           IconButton(
-                            icon: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                            icon: Icon(Icons.delete_outline,
+                                size: 20, color: Colors.red.shade400),
                             tooltip: 'Delete',
                             onPressed: () => _deleteUser(context, user),
                           ),
@@ -1981,19 +2051,24 @@ class UserManagementContent extends StatelessWidget {
   Future<void> _toggleUserStatus(BuildContext context, UserModel user) async {
     final newStatus = user.isActive ? 'inactive' : 'active';
     final actionText = newStatus == 'active' ? 'activate' : 'deactivate';
-    
+
     final confirmed = await UiHelpers.showConfirmDialog(
       context,
-      title: '${actionText.substring(0, 1).toUpperCase()}${actionText.substring(1)} User',
+      title:
+          '${actionText.substring(0, 1).toUpperCase()}${actionText.substring(1)} User',
       message: 'Are you sure you want to $actionText "${user.name}"?',
-      confirmText: actionText.substring(0, 1).toUpperCase() + actionText.substring(1),
-      confirmColor: newStatus == 'active' ? AppTheme.successColor : Colors.orange,
+      confirmText:
+          actionText.substring(0, 1).toUpperCase() + actionText.substring(1),
+      confirmColor:
+          newStatus == 'active' ? AppTheme.successColor : Colors.orange,
     );
-    
+
     if (confirmed != true) return;
-    
+
     try {
-      await context.read<FirestoreService>().updateUser(user.uid, {'status': newStatus});
+      await context
+          .read<FirestoreService>()
+          .updateUser(user.uid, {'status': newStatus});
       if (context.mounted) {
         UiHelpers.showSnackBar(
           context,
@@ -2024,7 +2099,8 @@ class UserManagementContent extends StatelessWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          UiHelpers.showSnackBar(context, 'Failed to delete user', isError: true);
+          UiHelpers.showSnackBar(context, 'Failed to delete user',
+              isError: true);
         }
       }
     }
@@ -2103,7 +2179,9 @@ class UserManagementContent extends StatelessWidget {
               ),
               actions: [
                 TextButton(
-                  onPressed: isLoading ? null : () => Navigator.pop(dialogContext, false),
+                  onPressed: isLoading
+                      ? null
+                      : () => Navigator.pop(dialogContext, false),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton.icon(
@@ -2116,7 +2194,8 @@ class UserManagementContent extends StatelessWidget {
 
                           try {
                             final newPin = pinController.text.trim();
-                            final pinHash = sha256.convert(utf8.encode(newPin)).toString();
+                            final pinHash =
+                                sha256.convert(utf8.encode(newPin)).toString();
 
                             await ctx.read<FirestoreService>().updateUser(
                               user.uid,
@@ -2134,7 +2213,8 @@ class UserManagementContent extends StatelessWidget {
                             setDialogState(() => isLoading = false);
                             if (dialogContext.mounted) {
                               ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                SnackBar(content: Text('Failed to reset PIN: $e')),
+                                SnackBar(
+                                    content: Text('Failed to reset PIN: $e')),
                               );
                             }
                           }
@@ -2158,7 +2238,8 @@ class UserManagementContent extends StatelessWidget {
     pinController.dispose();
 
     if (result == true && context.mounted) {
-      UiHelpers.showSnackBar(context, 'PIN reset successfully for ${user.name}');
+      UiHelpers.showSnackBar(
+          context, 'PIN reset successfully for ${user.name}');
     }
   }
 }
@@ -2208,8 +2289,11 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
                   value: _selectedRole,
                   decoration: const InputDecoration(labelText: 'Role'),
                   items: const [
-                    DropdownMenuItem(value: 'worker', child: Text('Worker (Phone + PIN Login)')),
-                    DropdownMenuItem(value: 'manager', child: Text('Manager (Email Login)')),
+                    DropdownMenuItem(
+                        value: 'worker',
+                        child: Text('Worker (Phone + PIN Login)')),
+                    DropdownMenuItem(
+                        value: 'manager', child: Text('Manager (Email Login)')),
                   ],
                   onChanged: (v) => setState(() => _selectedRole = v!),
                 ),
@@ -2312,22 +2396,22 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
       final authService = context.read<AuthService>();
       final currentAdmin = authService.currentUserModel;
       final adminId = currentAdmin?.uid;
-      
+
       debugPrint('CreateUser: Current admin UID = $adminId');
       debugPrint('CreateUser: Current admin name = ${currentAdmin?.name}');
-      
+
       if (_isWorkerRole) {
         // Workers: Create directly in Firestore with phone number and PIN
         final firestoreService = context.read<FirestoreService>();
         final phone = _phoneController.text.trim();
         final pin = _pinController.text.trim();
-        
+
         // Hash the PIN using SHA-256
         final pinHash = sha256.convert(utf8.encode(pin)).toString();
-        
+
         // Generate a unique ID for the worker
         final workerId = 'worker_${DateTime.now().millisecondsSinceEpoch}';
-        
+
         final worker = UserModel(
           uid: workerId,
           name: _nameController.text.trim(),
@@ -2339,10 +2423,10 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
           status: 'active',
           pinHash: pinHash,
         );
-        
+
         debugPrint('CreateUser: Creating worker with adminId = $adminId');
         debugPrint('CreateUser: Worker data = ${worker.toFirestore()}');
-        
+
         await firestoreService.createUser(worker);
         success = true;
       } else {

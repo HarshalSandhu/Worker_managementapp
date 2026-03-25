@@ -17,6 +17,10 @@ import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/chat/presentation/conversations_screen.dart';
 import '../features/chat/presentation/chat_screen.dart';
 import '../features/subscription/presentation/subscription_screen.dart';
+import '../features/defects/presentation/report_defect_screen.dart';
+import '../features/defects/presentation/admin_defects_screen.dart';
+import '../features/defects/presentation/defect_detail_screen.dart';
+import '../features/defects/presentation/worker_defects_screen.dart';
 import '../core/widgets/splash_screen.dart';
 
 class AppRouter {
@@ -149,6 +153,25 @@ class AppRouter {
         GoRoute(
           path: '/subscription',
           builder: (context, state) => const SubscriptionScreen(),
+        ),
+        GoRoute(
+          path: '/report-defect',
+          builder: (context, state) => const ReportDefectScreen(),
+        ),
+        GoRoute(
+          path: '/defects',
+          builder: (context, state) => const AdminDefectsScreen(),
+        ),
+        GoRoute(
+          path: '/defect/:defectId',
+          builder: (context, state) {
+            final defectId = state.pathParameters['defectId']!;
+            return DefectDetailScreen(defectId: defectId);
+          },
+        ),
+        GoRoute(
+          path: '/my-defects',
+          builder: (context, state) => const WorkerDefectsScreen(),
         ),
       ],
       errorBuilder: (context, state) => Scaffold(
