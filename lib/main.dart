@@ -9,6 +9,7 @@ import 'services/storage_service.dart';
 import 'services/notification_service.dart';
 import 'services/chat_service.dart';
 import 'services/subscription_service.dart';
+import 'core/providers/theme_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,7 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthService()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
         Provider(create: (_) => FirestoreService()),
         Provider(create: (_) => StorageService()),
         ChangeNotifierProvider(create: (_) => ChatService()),

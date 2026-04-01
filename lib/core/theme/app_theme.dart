@@ -1,9 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../providers/theme_provider.dart';
 
 class AppTheme {
-  static const Color primaryColor = Color(0xFF2563EB);
+  // Default primary color (Navy) - for backward compatibility with const
+  static const Color primaryColor = Color(0xFF1E3A8A);
   static const Color secondaryColor = Color(0xFF3B82F6);
+
+  static Color getPrimaryColor(AppThemeType themeType) {
+    switch (themeType) {
+      case AppThemeType.blue:
+        return const Color(0xFF2563EB);
+      case AppThemeType.navy:
+        return const Color(0xFF1E3A8A);
+    }
+  }
+
+  static Color getSecondaryColor(AppThemeType themeType) {
+    return const Color(0xFF3B82F6);
+  }
+
   static const Color accentColor = Color(0xFF10B981);
   static const Color errorColor = Color(0xFFEF4444);
   static const Color warningColor = Color(0xFFF59E0B);
@@ -19,13 +35,26 @@ class AppTheme {
   static const Color textPrimaryDark = Color(0xFFF1F5F9);
   static const Color textSecondaryDark = Color(0xFF94A3B8);
 
-  static ThemeData get lightTheme {
+  static ThemeData getLightTheme(AppThemeType themeType) {
+    final primary = getPrimaryColor(themeType);
+    return _buildLightTheme(primary);
+  }
+
+  static ThemeData getDarkTheme(AppThemeType themeType) {
+    final primary = getPrimaryColor(themeType);
+    return _buildDarkTheme(primary);
+  }
+
+  static ThemeData get lightTheme => _buildLightTheme(primaryColor);
+  static ThemeData get darkTheme => _buildDarkTheme(primaryColor);
+
+  static ThemeData _buildLightTheme(Color primary) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       textTheme: GoogleFonts.notoSansTextTheme(),
       colorScheme: ColorScheme.light(
-        primary: primaryColor,
+        primary: primary,
         secondary: secondaryColor,
         error: errorColor,
         surface: surfaceLight,
@@ -55,7 +84,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryColor,
+          backgroundColor: primary,
           foregroundColor: Colors.white,
           elevation: 2,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -70,8 +99,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: primaryColor,
-          side: const BorderSide(color: primaryColor),
+          foregroundColor: primary,
+          side: BorderSide(color: primary),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
@@ -80,7 +109,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: primaryColor,
+          foregroundColor: primary,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -98,7 +127,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: primaryColor, width: 2),
+          borderSide: BorderSide(color: primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -109,21 +138,21 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: Colors.grey.shade100,
-        selectedColor: primaryColor.withValues(alpha: 0.2),
+        selectedColor: primary.withValues(alpha: 0.2),
         labelStyle: const TextStyle(fontSize: 14),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: primaryColor,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 4,
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: surfaceLight,
-        selectedItemColor: primaryColor,
+        selectedItemColor: primary,
         unselectedItemColor: textSecondaryLight,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
@@ -135,13 +164,13 @@ class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData _buildDarkTheme(Color primary) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       textTheme: GoogleFonts.notoSansTextTheme(ThemeData.dark().textTheme),
       colorScheme: ColorScheme.dark(
-        primary: primaryColor,
+        primary: primary,
         secondary: secondaryColor,
         error: errorColor,
         surface: surfaceDark,
@@ -171,7 +200,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryColor,
+          backgroundColor: primary,
           foregroundColor: Colors.white,
           elevation: 2,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -195,19 +224,19 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: primaryColor, width: 2),
+          borderSide: BorderSide(color: primary, width: 2),
         ),
         labelStyle: const TextStyle(color: textSecondaryDark),
         hintStyle: const TextStyle(color: textSecondaryDark),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: primaryColor,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 4,
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: surfaceDark,
-        selectedItemColor: primaryColor,
+        selectedItemColor: primary,
         unselectedItemColor: textSecondaryDark,
         type: BottomNavigationBarType.fixed,
         elevation: 8,

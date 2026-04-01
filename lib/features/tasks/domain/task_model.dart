@@ -63,6 +63,9 @@ class TaskModel {
   // Ticket linking field
   final String? defectId; // Links task to a ticket/defect
 
+  // Approval history
+  final List<Map<String, dynamic>> approvalHistory;
+
   TaskModel({
     required this.id,
     required this.title,
@@ -70,7 +73,7 @@ class TaskModel {
     required this.workerName,
     required this.adminName,
     required this.adminId,
-    this.status = 'pending',
+    this.status = 'in_progress',
     this.priority = 'medium',
     this.priorityOrder = 0,
     this.deadline,
@@ -87,14 +90,18 @@ class TaskModel {
     this.recurringEndDate,
     this.parentTaskId,
     this.defectId,
+    this.approvalHistory = const [],
   });
 
   bool get isPending => status == 'pending';
   bool get isInProgress => status == 'in_progress';
   bool get isCompleted => status == 'completed';
   bool get isScheduled => status == 'scheduled';
+  bool get isWaitingForApproval => status == 'waiting_for_approval';
   bool get isActive =>
-      status == 'pending' || status == 'in_progress' || status == 'completed';
+      status == 'in_progress' ||
+      status == 'waiting_for_approval' ||
+      status == 'completed';
 
   bool get isHighPriority => priority == 'high';
   bool get isMediumPriority => priority == 'medium';
@@ -143,7 +150,7 @@ class TaskModel {
       workerName: data['workerName'] ?? data['assignedToName'] ?? '',
       adminName: data['adminName'] ?? data['assignedByName'] ?? '',
       adminId: data['adminId'] ?? '',
-      status: data['status'] ?? 'pending',
+      status: data['status'] ?? 'in_progress',
       priority: data['priority'] ?? 'medium',
       priorityOrder: data['priorityOrder'] ?? 0,
       deadline: (data['deadline'] as Timestamp?)?.toDate(),
@@ -163,6 +170,10 @@ class TaskModel {
       recurringEndDate: (data['recurringEndDate'] as Timestamp?)?.toDate(),
       parentTaskId: data['parentTaskId'],
       defectId: data['defectId'],
+      approvalHistory: (data['approvalHistory'] as List<dynamic>?)
+              ?.map((e) => Map<String, dynamic>.from(e as Map))
+              .toList() ??
+          [],
     );
   }
 
@@ -195,6 +206,7 @@ class TaskModel {
           : null,
       'parentTaskId': parentTaskId,
       'defectId': defectId,
+      'approvalHistory': approvalHistory,
     };
   }
 
@@ -222,6 +234,7 @@ class TaskModel {
     DateTime? recurringEndDate,
     String? parentTaskId,
     String? defectId,
+    List<Map<String, dynamic>>? approvalHistory,
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -247,6 +260,7 @@ class TaskModel {
       recurringEndDate: recurringEndDate ?? this.recurringEndDate,
       parentTaskId: parentTaskId ?? this.parentTaskId,
       defectId: defectId ?? this.defectId,
+      approvalHistory: approvalHistory ?? this.approvalHistory,
     );
   }
 

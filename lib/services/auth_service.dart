@@ -629,6 +629,25 @@ class AuthService extends ChangeNotifier {
               .doc(_firebaseUser!.uid)
               .set(newWorkerData);
 
+          // Migrate tasks: update reportedBy from old workerId to new UID
+          final tasksSnapshot = await _firestore
+              .collection('tasks')
+              .where('workerName', isEqualTo: workerData['name'])
+              .get();
+          for (final taskDoc in tasksSnapshot.docs) {
+            await taskDoc.reference.update({'workerUid': _firebaseUser!.uid});
+          }
+
+          // Migrate defects: update reportedBy from old workerId to new UID
+          final defectsSnapshot = await _firestore
+              .collection('defects')
+              .where('reportedBy', isEqualTo: workerId)
+              .get();
+          for (final defectDoc in defectsSnapshot.docs) {
+            await defectDoc.reference
+                .update({'reportedBy': _firebaseUser!.uid});
+          }
+
           // Delete old document
           await _firestore
               .collection(AppConstants.usersCollection)

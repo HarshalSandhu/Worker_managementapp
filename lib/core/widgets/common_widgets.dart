@@ -3,7 +3,7 @@ import '../theme/app_theme.dart';
 
 class LoadingWidget extends StatelessWidget {
   final String? message;
-  
+
   const LoadingWidget({super.key, this.message});
 
   @override
@@ -29,7 +29,7 @@ class LoadingWidget extends StatelessWidget {
 class AppErrorWidget extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
-  
+
   const AppErrorWidget({
     super.key,
     required this.message,
@@ -75,7 +75,7 @@ class EmptyStateWidget extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? action;
-  
+
   const EmptyStateWidget({
     super.key,
     required this.icon,
@@ -101,8 +101,8 @@ class EmptyStateWidget extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Colors.grey.shade600,
-              ),
+                    color: Colors.grey.shade600,
+                  ),
               textAlign: TextAlign.center,
             ),
             if (subtitle != null) ...[
@@ -110,8 +110,8 @@ class EmptyStateWidget extends StatelessWidget {
               Text(
                 subtitle!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.grey.shade500,
-                ),
+                      color: Colors.grey.shade500,
+                    ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -128,14 +128,14 @@ class EmptyStateWidget extends StatelessWidget {
 
 class StatusChip extends StatelessWidget {
   final String status;
-  
+
   const StatusChip({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
     Color backgroundColor;
     Color textColor;
-    
+
     switch (status.toLowerCase()) {
       case 'pending':
         backgroundColor = AppTheme.warningColor.withValues(alpha: 0.2);
@@ -145,6 +145,10 @@ class StatusChip extends StatelessWidget {
         backgroundColor = AppTheme.primaryColor.withValues(alpha: 0.2);
         textColor = AppTheme.primaryColor;
         break;
+      case 'waiting_for_approval':
+        backgroundColor = Colors.purple.withValues(alpha: 0.2);
+        textColor = Colors.purple.shade700;
+        break;
       case 'completed':
         backgroundColor = AppTheme.successColor.withValues(alpha: 0.2);
         textColor = AppTheme.successColor;
@@ -153,10 +157,10 @@ class StatusChip extends StatelessWidget {
         backgroundColor = Colors.grey.shade200;
         textColor = Colors.grey.shade700;
     }
-    
+
     String displayText = status.replaceAll('_', ' ');
     displayText = displayText[0].toUpperCase() + displayText.substring(1);
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -177,7 +181,7 @@ class StatusChip extends StatelessWidget {
 
 class PriorityChip extends StatelessWidget {
   final String priority;
-  
+
   const PriorityChip({super.key, required this.priority});
 
   @override
@@ -185,7 +189,7 @@ class PriorityChip extends StatelessWidget {
     Color backgroundColor;
     Color textColor;
     IconData icon;
-    
+
     switch (priority.toLowerCase()) {
       case 'high':
         backgroundColor = AppTheme.errorColor.withValues(alpha: 0.2);
@@ -207,7 +211,7 @@ class PriorityChip extends StatelessWidget {
         textColor = Colors.grey.shade700;
         icon = Icons.remove;
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -306,7 +310,7 @@ class ConfirmationDialog extends StatelessWidget {
   final String confirmText;
   final String cancelText;
   final Color? confirmColor;
-  
+
   const ConfirmationDialog({
     super.key,
     required this.title,

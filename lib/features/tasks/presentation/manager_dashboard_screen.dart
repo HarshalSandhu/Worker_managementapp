@@ -8,6 +8,7 @@ import '../../../features/auth/domain/user_model.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/helpers.dart';
+import '../../../core/providers/theme_provider.dart';
 
 class ManagerDashboardScreen extends StatefulWidget {
   const ManagerDashboardScreen({super.key});
@@ -190,6 +191,21 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
             icon: const Icon(Icons.notifications_outlined),
             onPressed: () => context.push('/notifications'),
           ),
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) {
+              return IconButton(
+                icon: Icon(
+                  themeProvider.themeMode == ThemeMode.dark
+                      ? Icons.light_mode
+                      : Icons.dark_mode,
+                ),
+                onPressed: () => themeProvider.toggleTheme(),
+                tooltip: themeProvider.themeMode == ThemeMode.dark
+                    ? 'Switch to Light Mode'
+                    : 'Switch to Dark Mode',
+              );
+            },
+          ),
           const SizedBox(width: 8),
           _buildUserMenu(),
         ],
@@ -235,6 +251,28 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
         ],
       ),
       itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'theme',
+          child: Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) {
+              return Row(
+                children: [
+                  Icon(
+                    themeProvider.themeMode == ThemeMode.dark
+                        ? Icons.light_mode
+                        : Icons.dark_mode,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    themeProvider.themeMode == ThemeMode.dark
+                        ? 'Light Mode'
+                        : 'Dark Mode',
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
         const PopupMenuItem(value: 'profile', child: Text('Profile')),
         const PopupMenuItem(
           value: 'logout',
@@ -243,6 +281,9 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
       ],
       onSelected: (value) {
         if (value == 'logout') _handleLogout();
+        if (value == 'theme') {
+          context.read<ThemeProvider>().toggleTheme();
+        }
       },
     );
   }

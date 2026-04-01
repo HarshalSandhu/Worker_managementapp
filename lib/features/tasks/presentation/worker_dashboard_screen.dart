@@ -10,6 +10,7 @@ import '../domain/task_model.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/helpers.dart';
+import '../../../core/providers/theme_provider.dart';
 import '../../chat/domain/conversation_model.dart';
 import '../../auth/domain/user_model.dart';
 import '../../defects/domain/defect_model.dart';
@@ -102,6 +103,21 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
             onPressed: () => context.push('/notifications'),
+          ),
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) {
+              return IconButton(
+                icon: Icon(
+                  themeProvider.themeMode == ThemeMode.dark
+                      ? Icons.light_mode
+                      : Icons.dark_mode,
+                ),
+                onPressed: () => themeProvider.toggleTheme(),
+                tooltip: themeProvider.themeMode == ThemeMode.dark
+                    ? 'Switch to Light Mode'
+                    : 'Switch to Dark Mode',
+              );
+            },
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
@@ -269,17 +285,18 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               if (_selectedTaskTab == 0) {
                 tasks = tasks
                     .where((t) =>
-                        t.status == 'pending' || t.status == 'in_progress')
+                        t.status == 'in_progress' ||
+                        t.status == 'waiting_for_approval')
                     .toList();
               } else {
                 tasks = tasks.where((t) => t.status == 'completed').toList();
               }
 
               tasks.sort((a, b) {
-                // First sort by status: in_progress first, then pending, then completed
+                // First sort by status: in_progress first, then waiting_for_approval, then completed
                 final statusOrder = {
                   'in_progress': 0,
-                  'pending': 1,
+                  'waiting_for_approval': 1,
                   'completed': 2,
                 };
                 final aOrder = statusOrder[a.status] ?? 3;
@@ -899,7 +916,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
             backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
             child: Text(
               user.name.isNotEmpty ? user.name[0].toUpperCase() : 'W',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.primaryColor,
@@ -929,7 +946,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               style: const TextStyle(fontSize: 12),
             ),
             backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
-            labelStyle: const TextStyle(color: AppTheme.primaryColor),
+            labelStyle: TextStyle(color: AppTheme.primaryColor),
           ),
           const SizedBox(height: 32),
           _buildProfileStats(),
@@ -978,7 +995,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
       children: [
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
             color: AppTheme.primaryColor,
@@ -996,8 +1013,31 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   }
 
   Widget _buildProfileActions() {
+    final themeProvider = context.watch<ThemeProvider>();
+
     return Column(
       children: [
+        ListTile(
+          leading: const Icon(Icons.confirmation_number_outlined),
+          title: const Text('My Tickets'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/my-defects'),
+        ),
+        const Divider(),
+        ListTile(
+          leading: Icon(
+            themeProvider.themeMode == ThemeMode.dark
+                ? Icons.light_mode
+                : Icons.dark_mode,
+          ),
+          title: Text(
+            themeProvider.themeMode == ThemeMode.dark
+                ? 'Light Mode'
+                : 'Dark Mode',
+          ),
+          onTap: () => themeProvider.toggleTheme(),
+        ),
+        const Divider(),
         ListTile(
           leading: const Icon(Icons.notifications_outlined),
           title: const Text('Notifications'),

@@ -581,6 +581,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // Show admin approval/rejection buttons for waiting_for_approval tasks
+        if (isAdminOrManager && task.status == 'waiting_for_approval') ...[
+          _buildApprovalActionCard(task),
+          const SizedBox(height: 20),
+        ],
+
         // Show pending request card for admin/manager
         if (isAdminOrManager && task.hasStatusChangeRequest) ...[
           _buildPendingRequestCard(task),
@@ -617,27 +623,64 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: TaskStatus.all.map((status) {
-            final isSelected = task.status == status;
-            final canUpdate = isAdminOrManager ||
-                _canWorkerUpdateToStatus(task.status, status);
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: status != TaskStatus.all.last ? 8 : 0,
-                ),
-                child: _buildStatusButton(
-                    task, status, isSelected, canUpdate, isWorker),
+        if (isWorker && task.status == 'in_progress') ...[
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () =>
+                  _updateTaskStatus(task.id, 'waiting_for_approval'),
+              icon: const Icon(Icons.check_circle, size: 20),
+              label: const Text('Mark as Complete'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.successColor,
+                padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-            );
-          }).toList(),
-        ),
-        if (isWorker &&
-            task.status != 'pending' &&
-            !task.hasStatusChangeRequest) ...[
-          const SizedBox(height: 16),
-          _buildRequestStatusChangeButton(task),
+            ),
+          ),
+        ] else if (isWorker && task.status == 'waiting_for_approval') ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.purple.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.hourglass_top, color: Colors.purple, size: 32),
+                SizedBox(height: 8),
+                Text(
+                  'Awaiting Admin Approval',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.purple,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Your completed task is pending review by admin',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ] else if (isAdminOrManager) ...[
+          Row(
+            children: TaskStatus.all.map((status) {
+              final isSelected = task.status == status;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: status != TaskStatus.all.last ? 8 : 0,
+                  ),
+                  child:
+                      _buildStatusButton(task, status, isSelected, true, false),
+                ),
+              );
+            }).toList(),
+          ),
         ],
       ],
     );
@@ -768,6 +811,173 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildApprovalActionCard(TaskModel task) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.purple.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border:
+            Border.all(color: Colors.purple.withValues(alpha: 0.5), width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.purple.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.pending_actions,
+                    color: Colors.purple, size: 24),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Task Completed - Awaiting Approval',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.purple,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Worker ${task.workerName} marked this task as complete. Please review and approve or reject.',
+            style: TextStyle(
+              fontSize: 13,
+              color: Colors.grey.shade700,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _showRejectDialog(task),
+                  icon: const Icon(Icons.close, size: 18),
+                  label: const Text('Reject'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.errorColor,
+                    side: BorderSide(color: AppTheme.errorColor),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _approveTask(task.id),
+                  icon: const Icon(Icons.check, size: 18),
+                  label: const Text('Approve & Complete'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.successColor,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showRejectDialog(TaskModel task) async {
+    final reasonController = TextEditingController();
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reject Task'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Please provide a reason for rejecting this task:'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Enter reason...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.errorColor,
+            ),
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true && reasonController.text.isNotEmpty) {
+      await _rejectTask(task.id, reasonController.text);
+    }
+  }
+
+  Future<void> _approveTask(String taskId) async {
+    try {
+      final authService = context.read<AuthService>();
+      final firestoreService = context.read<FirestoreService>();
+      final adminName = authService.currentUserModel?.name ?? 'Admin';
+
+      await firestoreService.approveTask(taskId, adminName);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Task approved and completed')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to approve: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _rejectTask(String taskId, String reason) async {
+    try {
+      final authService = context.read<AuthService>();
+      final firestoreService = context.read<FirestoreService>();
+      final adminName = authService.currentUserModel?.name ?? 'Admin';
+
+      await firestoreService.rejectTask(taskId, adminName, reason);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Task rejected - returned to pending')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to reject: $e')),
+        );
+      }
+    }
   }
 
   Widget _buildRequestInfoRow(String label, String value) {
@@ -1058,6 +1268,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             ? AppTheme.primaryColor
             : AppTheme.primaryColor.withValues(alpha: 0.1);
         textColor = isSelected ? Colors.white : AppTheme.primaryColor;
+        break;
+      case 'waiting_for_approval':
+        backgroundColor =
+            isSelected ? Colors.purple : Colors.purple.withValues(alpha: 0.1);
+        textColor = isSelected ? Colors.white : Colors.purple.shade700;
         break;
       case 'completed':
         backgroundColor = isSelected

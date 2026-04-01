@@ -13,6 +13,7 @@ import '../../../features/defects/domain/defect_model.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/helpers.dart';
+import '../../../core/providers/theme_provider.dart';
 import '../../../services/chat_service.dart';
 import '../../chat/domain/conversation_model.dart';
 
@@ -371,6 +372,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             icon: const Icon(Icons.notifications_outlined),
             onPressed: () => context.push('/notifications'),
           ),
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) {
+              return IconButton(
+                icon: Icon(
+                  themeProvider.themeMode == ThemeMode.dark
+                      ? Icons.light_mode
+                      : Icons.dark_mode,
+                ),
+                onPressed: () => themeProvider.toggleTheme(),
+                tooltip: themeProvider.themeMode == ThemeMode.dark
+                    ? 'Switch to Light Mode'
+                    : 'Switch to Dark Mode',
+              );
+            },
+          ),
           const SizedBox(width: 8),
           _buildUserMenu(),
         ],
@@ -436,6 +452,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ],
       ),
       itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'theme',
+          child: Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) {
+              return Row(
+                children: [
+                  Icon(
+                    themeProvider.themeMode == ThemeMode.dark
+                        ? Icons.light_mode
+                        : Icons.dark_mode,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    themeProvider.themeMode == ThemeMode.dark
+                        ? 'Light Mode'
+                        : 'Dark Mode',
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
         const PopupMenuItem(value: 'profile', child: Text('Profile')),
         const PopupMenuItem(
           value: 'logout',
@@ -444,6 +482,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ],
       onSelected: (value) {
         if (value == 'logout') _handleLogout();
+        if (value == 'theme') {
+          context.read<ThemeProvider>().toggleTheme();
+        }
       },
     );
   }
@@ -671,7 +712,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             StreamBuilder<List<TaskModel>>(
               stream: firestoreService.allTasksStream(adminId: adminId),
               builder: (context, snapshot) {
-                final tasks = (snapshot.data ?? []).take(5).toList();
+                final allTasks = snapshot.data ?? [];
+                allTasks.sort((a, b) {
+                  if (a.status == 'waiting_for_approval' &&
+                      b.status != 'waiting_for_approval') return -1;
+                  if (a.status != 'waiting_for_approval' &&
+                      b.status == 'waiting_for_approval') return 1;
+                  return b.updatedAt.compareTo(a.updatedAt);
+                });
+                final tasks = allTasks.take(5).toList();
 
                 if (tasks.isEmpty) {
                   return const Center(
@@ -1400,6 +1449,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           value: 'in_progress',
                           child: Text('In Progress',
                               style: TextStyle(color: Colors.blue.shade700))),
+                      DropdownMenuItem(
+                          value: 'waiting_for_approval',
+                          child: Text('Waiting for Approval',
+                              style: TextStyle(color: Colors.purple.shade700))),
                       DropdownMenuItem(
                           value: 'completed',
                           child: Text('Completed',

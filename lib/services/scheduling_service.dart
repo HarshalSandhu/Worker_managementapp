@@ -35,7 +35,7 @@ class SchedulingService {
           debugPrint('SchedulingService: Activating task "${data['title']}"');
 
           await doc.reference.update({
-            'status': 'pending',
+            'status': 'in_progress',
             'updatedAt': Timestamp.fromDate(now),
           });
 

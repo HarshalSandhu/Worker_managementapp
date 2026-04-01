@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'routes.dart';
 import '../core/theme/app_theme.dart';
+import '../core/providers/theme_provider.dart';
 import '../core/providers/locale_provider.dart';
 import '../services/auth_service.dart';
 import '../l10n/app_localizations.dart';
@@ -18,14 +19,14 @@ class WorkerManagementApp extends StatelessWidget {
       ],
       child: Consumer<AuthService>(
         builder: (context, authService, _) {
-          return Consumer<LocaleProvider>(
-            builder: (context, localeProvider, _) {
+          return Consumer2<LocaleProvider, ThemeProvider>(
+            builder: (context, localeProvider, themeProvider, _) {
               return MaterialApp.router(
                 title: 'Worker Management',
                 debugShowCheckedModeBanner: false,
-                theme: AppTheme.lightTheme,
-                darkTheme: AppTheme.darkTheme,
-                themeMode: ThemeMode.system,
+                theme: AppTheme.getLightTheme(themeProvider.themeType),
+                darkTheme: AppTheme.getDarkTheme(themeProvider.themeType),
+                themeMode: themeProvider.themeMode,
                 routerConfig: AppRouter.router(authService),
                 locale: localeProvider.locale,
                 supportedLocales: const [

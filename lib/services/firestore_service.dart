@@ -293,6 +293,65 @@ class FirestoreService {
     await updateTask(taskId, {'status': status});
   }
 
+  Future<void> approveTask(String taskId, String adminName) async {
+    final taskDoc = await _tasksCollection.doc(taskId).get();
+    final taskData = taskDoc.data() as Map<String, dynamic>?;
+
+    if (taskData == null) return;
+
+    // Get existing approval history
+    List<Map<String, dynamic>> history = [];
+    if (taskData['approvalHistory'] != null) {
+      history = List<Map<String, dynamic>>.from(
+          (taskData['approvalHistory'] as List)
+              .map((e) => Map<String, dynamic>.from(e)));
+    }
+
+    // Add approval record
+    history.add({
+      'action': 'approved',
+      'by': adminName,
+      'at': DateTime.now().toIso8601String(),
+    });
+
+    await _tasksCollection.doc(taskId).update({
+      'status': 'completed',
+      'approvalHistory': history,
+      'updatedAt': DateTime.now(),
+    });
+  }
+
+  Future<void> rejectTask(
+      String taskId, String adminName, String reason) async {
+    final taskDoc = await _tasksCollection.doc(taskId).get();
+    final taskData = taskDoc.data() as Map<String, dynamic>?;
+
+    if (taskData == null) return;
+
+    // Get existing approval history
+    List<Map<String, dynamic>> history = [];
+    if (taskData['approvalHistory'] != null) {
+      history = List<Map<String, dynamic>>.from(
+          (taskData['approvalHistory'] as List)
+              .map((e) => Map<String, dynamic>.from(e)));
+    }
+
+    // Add rejection record
+    history.add({
+      'action': 'rejected',
+      'by': adminName,
+      'at': DateTime.now().toIso8601String(),
+      'reason': reason,
+    });
+
+    await _tasksCollection.doc(taskId).update({
+      'status': 'in_progress',
+      'approvalHistory': history,
+      'requestReason': reason,
+      'updatedAt': DateTime.now(),
+    });
+  }
+
   Future<void> deleteTask(String taskId) async {
     final commentsSnapshot = await _commentsCollection(taskId).get();
     final batch = _firestore.batch();

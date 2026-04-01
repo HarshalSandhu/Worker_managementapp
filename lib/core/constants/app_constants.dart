@@ -45,9 +45,15 @@ class UserRoles {
 class TaskStatus {
   static const String pending = 'pending';
   static const String inProgress = 'in_progress';
+  static const String waitingForApproval = 'waiting_for_approval';
   static const String completed = 'completed';
 
-  static const List<String> all = [pending, inProgress, completed];
+  static const List<String> all = [
+    pending,
+    inProgress,
+    waitingForApproval,
+    completed
+  ];
 
   static String displayName(String status) {
     switch (status) {
@@ -55,6 +61,8 @@ class TaskStatus {
         return 'Pending';
       case inProgress:
         return 'In Progress';
+      case waitingForApproval:
+        return 'Waiting for Approval';
       case completed:
         return 'Completed';
       default:

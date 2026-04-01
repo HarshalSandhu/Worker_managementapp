@@ -1149,8 +1149,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           workerName: _selectedWorkerName!,
           adminName: currentUser.name,
           adminId: _existingTask?.adminId ?? adminId ?? '',
-          status:
-              _isScheduled ? 'scheduled' : (_existingTask?.status ?? 'pending'),
+          status: _isScheduled
+              ? 'scheduled'
+              : (_existingTask?.status ?? 'in_progress'),
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,
           deadline: _selectedDeadline,
@@ -1192,7 +1193,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           workerName: _selectedWorkerName!,
           adminName: currentUser.name,
           adminId: adminId ?? '',
-          status: _isScheduled ? 'scheduled' : 'pending',
+          status: _isScheduled ? 'scheduled' : 'in_progress',
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,
           deadline: _selectedDeadline,
