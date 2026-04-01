@@ -1001,19 +1001,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _buildQuickActionCategory(
       String title, IconData icon, List<_QuickActionItem> actions) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gradientColors = isDark
+        ? [
+            AppTheme.primaryColor.withValues(alpha: 0.3),
+            AppTheme.primaryColor.withValues(alpha: 0.15),
+          ]
+        : [
+            AppTheme.primaryColor.withValues(alpha: 0.08),
+            AppTheme.primaryColor.withValues(alpha: 0.03),
+          ];
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.3)
+        : AppTheme.primaryColor.withValues(alpha: 0.15);
+    final iconColor = isDark ? Colors.white : AppTheme.primaryColor;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(icon, size: 16, color: AppTheme.primaryColor),
+            Icon(icon, size: 16, color: iconColor),
             const SizedBox(width: 6),
             Text(
               title,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.primaryColor,
+                color: iconColor,
               ),
             ),
           ],
@@ -1022,22 +1037,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [
-                AppTheme.primaryColor.withValues(alpha: 0.08),
-                AppTheme.primaryColor.withValues(alpha: 0.03),
-              ],
+              colors: gradientColors,
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: AppTheme.primaryColor.withValues(alpha: 0.15),
+              color: borderColor,
             ),
           ),
           child: Column(
             children: actions.asMap().entries.map((entry) {
               final index = entry.key;
               final action = entry.value;
+              final itemIconColor =
+                  isDark ? Colors.white : AppTheme.primaryColor;
+              final itemTextColor = isDark
+                  ? Colors.white
+                  : AppTheme.primaryColor.withValues(alpha: 0.8);
               return Column(
                 children: [
                   InkWell(
@@ -1053,23 +1070,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           horizontal: 12, vertical: 10),
                       child: Row(
                         children: [
-                          Icon(action.icon,
-                              size: 18, color: AppTheme.primaryColor),
+                          Icon(action.icon, size: 18, color: itemIconColor),
                           const SizedBox(width: 10),
                           Text(
                             action.label,
                             style: TextStyle(
                               fontSize: 13,
-                              color:
-                                  AppTheme.primaryColor.withValues(alpha: 0.8),
+                              color: itemTextColor,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                           const Spacer(),
                           Icon(Icons.chevron_right,
                               size: 18,
-                              color:
-                                  AppTheme.primaryColor.withValues(alpha: 0.5)),
+                              color: isDark ? Colors.white70 : itemIconColor),
                         ],
                       ),
                     ),
@@ -1079,7 +1093,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         height: 1,
                         indent: 12,
                         endIndent: 12,
-                        color: AppTheme.primaryColor.withValues(alpha: 0.1)),
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.1)
+                            : AppTheme.primaryColor.withValues(alpha: 0.1)),
                 ],
               );
             }).toList(),
@@ -1129,18 +1145,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildQuickAction(IconData icon, String label, VoidCallback onTap) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final backgroundColor = isDark
+        ? Colors.white.withValues(alpha: 0.15)
+        : AppTheme.primaryColor.withValues(alpha: 0.1);
+    final iconColor = isDark ? Colors.white : AppTheme.primaryColor;
+    final textColor = isDark ? Colors.white : null;
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: AppTheme.primaryColor.withValues(alpha: 0.1),
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(icon, color: AppTheme.primaryColor, size: 20),
+        child: Icon(icon, color: iconColor, size: 20),
       ),
-      title: Text(label),
-      trailing: const Icon(Icons.chevron_right),
+      title: Text(label, style: TextStyle(color: textColor)),
+      trailing:
+          Icon(Icons.chevron_right, color: isDark ? Colors.white70 : null),
       onTap: onTap,
     );
   }
