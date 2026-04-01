@@ -60,6 +60,9 @@ class TaskModel {
   final DateTime? recurringEndDate;
   final String? parentTaskId; // For recurring tasks, links to original
 
+  // Ticket linking field
+  final String? defectId; // Links task to a ticket/defect
+
   TaskModel({
     required this.id,
     required this.title,
@@ -83,6 +86,7 @@ class TaskModel {
     this.recurringType,
     this.recurringEndDate,
     this.parentTaskId,
+    this.defectId,
   });
 
   bool get isPending => status == 'pending';
@@ -158,6 +162,7 @@ class TaskModel {
       recurringType: data['recurringType'],
       recurringEndDate: (data['recurringEndDate'] as Timestamp?)?.toDate(),
       parentTaskId: data['parentTaskId'],
+      defectId: data['defectId'],
     );
   }
 
@@ -189,6 +194,7 @@ class TaskModel {
           ? Timestamp.fromDate(recurringEndDate!)
           : null,
       'parentTaskId': parentTaskId,
+      'defectId': defectId,
     };
   }
 
@@ -215,6 +221,7 @@ class TaskModel {
     String? recurringType,
     DateTime? recurringEndDate,
     String? parentTaskId,
+    String? defectId,
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -239,6 +246,7 @@ class TaskModel {
       recurringType: recurringType ?? this.recurringType,
       recurringEndDate: recurringEndDate ?? this.recurringEndDate,
       parentTaskId: parentTaskId ?? this.parentTaskId,
+      defectId: defectId ?? this.defectId,
     );
   }
 

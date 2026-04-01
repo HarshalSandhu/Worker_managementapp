@@ -13,6 +13,8 @@ import '../../../core/utils/helpers.dart';
 import '../../chat/domain/conversation_model.dart';
 import '../../auth/domain/user_model.dart';
 import '../../defects/domain/defect_model.dart';
+import '../../../core/providers/locale_provider.dart';
+import '../../../l10n/app_localizations.dart';
 
 class WorkerDashboardScreen extends StatefulWidget {
   const WorkerDashboardScreen({super.key});
@@ -23,7 +25,7 @@ class WorkerDashboardScreen extends StatefulWidget {
 
 class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   int _selectedIndex = 0;
-  String _selectedFilter = 'all';
+  int _selectedTaskTab = 0; // 0 = Active, 1 = Completed
   int _unreadMessageCount = 0;
   StreamSubscription<int>? _unreadCountSubscription;
 
@@ -77,16 +79,26 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final localeProvider = context.watch<LocaleProvider>();
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_selectedIndex == 0
-            ? 'My Tasks'
+            ? l10n.myTasks
             : _selectedIndex == 1
-                ? 'My Tickets'
+                ? l10n.myTickets
                 : _selectedIndex == 2
-                    ? 'Messages'
-                    : 'Profile'),
+                    ? l10n.messages
+                    : l10n.profile),
         actions: [
+          IconButton(
+            icon: Icon(
+              localeProvider.isHindi ? Icons.translate : Icons.language,
+            ),
+            tooltip: l10n.language,
+            onPressed: () => context.push('/language-settings'),
+          ),
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
             onPressed: () => context.push('/notifications'),
@@ -99,23 +111,14 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'profile',
-                child: Row(
-                  children: [
-                    Icon(Icons.person_outline),
-                    SizedBox(width: 12),
-                    Text('Profile'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'logout',
                 child: Row(
                   children: [
-                    Icon(Icons.logout, color: Colors.red),
-                    SizedBox(width: 12),
-                    Text('Logout', style: TextStyle(color: Colors.red)),
+                    const Icon(Icons.logout, color: Colors.red),
+                    const SizedBox(width: 8),
+                    Text(l10n.logout,
+                        style: const TextStyle(color: Colors.red)),
                   ],
                 ),
               ),
@@ -132,12 +135,41 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           _buildProfileView(),
         ],
       ),
-      bottomNavigationBar: _buildBottomNav(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/report-defect'),
-        backgroundColor: Colors.orange,
-        tooltip: 'Raise Ticket',
-        child: const Icon(Icons.add_alert, color: Colors.white),
+      floatingActionButton: _selectedIndex == 1
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push('/report-defect'),
+              tooltip: l10n.raiseTicket,
+              icon: const Icon(Icons.add),
+              label: Text(l10n.raiseTicket),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() => _selectedIndex = index);
+        },
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.task_outlined),
+            selectedIcon: const Icon(Icons.task),
+            label: l10n.myTasks,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.warning_outlined),
+            selectedIcon: const Icon(Icons.warning),
+            label: l10n.myTickets,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.chat_outlined),
+            selectedIcon: const Icon(Icons.chat),
+            label: l10n.messages,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outlined),
+            selectedIcon: const Icon(Icons.person),
+            label: l10n.profile,
+          ),
+        ],
       ),
     );
   }
@@ -145,6 +177,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   Widget _buildTasksView() {
     final authService = context.watch<AuthService>();
     final firestoreService = context.read<FirestoreService>();
+    final l10n = AppLocalizations.of(context)!;
     final currentUser = authService.currentUserModel;
 
     if (currentUser == null) {
@@ -153,7 +186,67 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
 
     return Column(
       children: [
-        _buildFilterChips(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedTaskTab = 0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: _selectedTaskTab == 0
+                          ? AppTheme.primaryColor
+                          : Colors.grey.shade200,
+                      borderRadius: const BorderRadius.horizontal(
+                        left: Radius.circular(8),
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        'Active',
+                        style: TextStyle(
+                          color: _selectedTaskTab == 0
+                              ? Colors.white
+                              : Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedTaskTab = 1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: _selectedTaskTab == 1
+                          ? AppTheme.primaryColor
+                          : Colors.grey.shade200,
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(8),
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        l10n.completed,
+                        style: TextStyle(
+                          color: _selectedTaskTab == 1
+                              ? Colors.white
+                              : Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: StreamBuilder<List<TaskModel>>(
             stream: firestoreService.tasksStream(workerName: currentUser.name),
@@ -173,12 +266,27 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
 
               tasks = tasks.where((t) => t.status != 'scheduled').toList();
 
-              if (_selectedFilter != 'all') {
-                tasks =
-                    tasks.where((t) => t.status == _selectedFilter).toList();
+              if (_selectedTaskTab == 0) {
+                tasks = tasks
+                    .where((t) =>
+                        t.status == 'pending' || t.status == 'in_progress')
+                    .toList();
+              } else {
+                tasks = tasks.where((t) => t.status == 'completed').toList();
               }
 
               tasks.sort((a, b) {
+                // First sort by status: in_progress first, then pending, then completed
+                final statusOrder = {
+                  'in_progress': 0,
+                  'pending': 1,
+                  'completed': 2,
+                };
+                final aOrder = statusOrder[a.status] ?? 3;
+                final bOrder = statusOrder[b.status] ?? 3;
+                if (aOrder != bOrder) return aOrder.compareTo(bOrder);
+
+                // Then by priority
                 final priorityCompare =
                     b.priorityValue.compareTo(a.priorityValue);
                 if (priorityCompare != 0) return priorityCompare;
@@ -188,10 +296,12 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               if (tasks.isEmpty) {
                 return EmptyStateWidget(
                   icon: Icons.task_alt,
-                  title: _selectedFilter == 'all'
-                      ? 'No tasks assigned'
-                      : 'No ${_selectedFilter.replaceAll('_', ' ')} tasks',
-                  subtitle: 'Tasks assigned to you will appear here',
+                  title: _selectedTaskTab == 0
+                      ? 'No active tasks'
+                      : 'No completed tasks',
+                  subtitle: _selectedTaskTab == 0
+                      ? 'You have no pending or in-progress tasks'
+                      : 'Completed tasks will appear here',
                 );
               }
 
@@ -211,42 +321,6 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildFilterChips() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          _buildFilterChip('all', 'All'),
-          const SizedBox(width: 8),
-          _buildFilterChip('pending', 'Pending'),
-          const SizedBox(width: 8),
-          _buildFilterChip('in_progress', 'In Progress'),
-          const SizedBox(width: 8),
-          _buildFilterChip('completed', 'Completed'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(String value, String label) {
-    final isSelected = _selectedFilter == value;
-    return FilterChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (selected) {
-        setState(() => _selectedFilter = selected ? value : 'all');
-      },
-      backgroundColor: Colors.grey.shade100,
-      selectedColor: AppTheme.primaryColor.withValues(alpha: 0.2),
-      checkmarkColor: AppTheme.primaryColor,
-      labelStyle: TextStyle(
-        color: isSelected ? AppTheme.primaryColor : Colors.grey.shade700,
-        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-      ),
     );
   }
 

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'dart:html' as html;
+import 'package:url_launcher/url_launcher.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../domain/task_model.dart';
@@ -511,9 +511,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Future<void> _downloadFile(TaskAttachment attachment) async {
     try {
-      html.AnchorElement(href: attachment.url)
-        ..setAttribute('download', attachment.name)
-        ..click();
+      final uri = Uri.parse(attachment.url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else {
+        throw Exception('Could not launch URL');
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

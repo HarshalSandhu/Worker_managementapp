@@ -690,6 +690,61 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  Future<void> updateTelegramBotConfig(
+      String botToken, String botUsername) async {
+    if (_firebaseUser == null || _currentUserModel == null) return;
+
+    try {
+      await _firestore
+          .collection(AppConstants.usersCollection)
+          .doc(_firebaseUser!.uid)
+          .update({
+        'telegramBotToken': botToken,
+        'telegramBotUsername': botUsername,
+      });
+
+      _currentUserModel = _currentUserModel!.copyWith(
+        telegramBotToken: botToken,
+        telegramBotUsername: botUsername,
+      );
+      notifyListeners();
+
+      debugPrint('Telegram bot config updated: @$botUsername');
+    } catch (e) {
+      debugPrint('Failed to update Telegram bot config: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> removeTelegramBotConfig() async {
+    if (_firebaseUser == null || _currentUserModel == null) return;
+
+    try {
+      await _firestore
+          .collection(AppConstants.usersCollection)
+          .doc(_firebaseUser!.uid)
+          .update({
+        'telegramBotToken': FieldValue.delete(),
+        'telegramBotUsername': FieldValue.delete(),
+        'telegramChatId': FieldValue.delete(),
+        'telegramNotifications': false,
+      });
+
+      _currentUserModel = _currentUserModel!.copyWith(
+        telegramBotToken: null,
+        telegramBotUsername: null,
+        telegramChatId: null,
+        telegramNotifications: false,
+      );
+      notifyListeners();
+
+      debugPrint('Telegram bot config removed');
+    } catch (e) {
+      debugPrint('Failed to remove Telegram bot config: $e');
+      rethrow;
+    }
+  }
+
   Future<void> updateProfile({
     String? name,
     String? profileImageUrl,

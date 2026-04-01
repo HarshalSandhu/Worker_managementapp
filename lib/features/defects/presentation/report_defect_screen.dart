@@ -80,12 +80,6 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
 
   Future<void> _submitDefect() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedFiles.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please attach at least one image')),
-      );
-      return;
-    }
 
     setState(() => _isSubmitting = true);
 
@@ -258,7 +252,7 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'Images * (at least 1 required)',
+                            'Images (Optional)',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,

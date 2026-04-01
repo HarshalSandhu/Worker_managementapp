@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../tasks/domain/task_model.dart';
 
 class DefectImage {
   final String url;
@@ -39,6 +40,7 @@ class DefectModel {
   final List<DefectImage> images;
   final String status;
   final String? adminResponse;
+  final List<String> linkedTaskIds;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -53,6 +55,7 @@ class DefectModel {
     this.images = const [],
     this.status = 'pending',
     this.adminResponse,
+    this.linkedTaskIds = const [],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -60,6 +63,12 @@ class DefectModel {
   bool get isPending => status == 'pending';
   bool get isResolved => status == 'resolved';
   bool get isRejected => status == 'rejected';
+  bool get isActive => status == 'pending' || status == 'in_progress';
+
+  bool canResolve(List<TaskModel> linkedTasks) {
+    if (linkedTaskIds.isEmpty) return true;
+    return linkedTasks.every((t) => t.status == 'completed');
+  }
 
   factory DefectModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -81,6 +90,10 @@ class DefectModel {
           [],
       status: data['status'] ?? 'pending',
       adminResponse: data['adminResponse'],
+      linkedTaskIds: (data['linkedTaskIds'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
@@ -97,6 +110,7 @@ class DefectModel {
       'images': images.map((i) => i.toMap()).toList(),
       'status': status,
       'adminResponse': adminResponse,
+      'linkedTaskIds': linkedTaskIds,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
@@ -113,6 +127,7 @@ class DefectModel {
     List<DefectImage>? images,
     String? status,
     String? adminResponse,
+    List<String>? linkedTaskIds,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -127,6 +142,7 @@ class DefectModel {
       images: images ?? this.images,
       status: status ?? this.status,
       adminResponse: adminResponse ?? this.adminResponse,
+      linkedTaskIds: linkedTaskIds ?? this.linkedTaskIds,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

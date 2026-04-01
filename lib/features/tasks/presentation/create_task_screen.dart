@@ -9,14 +9,16 @@ import '../../../services/firestore_service.dart';
 import '../../../services/storage_service.dart';
 import '../domain/task_model.dart';
 import '../../../features/auth/domain/user_model.dart';
+import '../../../features/defects/domain/defect_model.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/helpers.dart';
 import '../../../core/constants/app_constants.dart';
 
 class CreateTaskScreen extends StatefulWidget {
   final String? taskId;
+  final String? preSelectedDefectId;
 
-  const CreateTaskScreen({super.key, this.taskId});
+  const CreateTaskScreen({super.key, this.taskId, this.preSelectedDefectId});
 
   @override
   State<CreateTaskScreen> createState() => _CreateTaskScreenState();
@@ -47,6 +49,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   String _recurringType = 'daily';
   DateTime? _recurringEndDate;
 
+  // Ticket linking field
+  String? _selectedDefectId;
+  List<DefectModel> _availableDefects = [];
+  bool _isTicketLocked = false;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +62,33 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       _loadExistingTask();
     } else {
       _checkTaskLimit();
+      _loadAvailableDefects();
+    }
+
+    // Handle pre-selected defect from route (locked)
+    if (widget.preSelectedDefectId != null) {
+      _selectedDefectId = widget.preSelectedDefectId;
+      _isTicketLocked = true;
+    }
+  }
+
+  Future<void> _loadAvailableDefects() async {
+    final authService = context.read<AuthService>();
+    final firestoreService = context.read<FirestoreService>();
+    final currentUser = authService.currentUserModel;
+
+    if (currentUser != null && (currentUser.isAdmin || currentUser.isManager)) {
+      final adminId =
+          currentUser.isAdmin ? currentUser.uid : (currentUser.adminId ?? '');
+      final defects = await firestoreService.getDefectsForAdmin(adminId);
+      final activeDefects = defects
+          .where((d) => d.status == 'pending' || d.status == 'in_progress')
+          .toList();
+      if (mounted) {
+        setState(() {
+          _availableDefects = activeDefects;
+        });
+      }
     }
   }
 
@@ -149,6 +183,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                             _buildDescriptionField(),
                             const SizedBox(height: 20),
                             _buildWorkerDropdown(),
+                            const SizedBox(height: 20),
+                            _buildTicketLinkingSection(),
                             const SizedBox(height: 20),
                             _buildSchedulingSection(),
                             const SizedBox(height: 20),
@@ -333,6 +369,184 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 return null;
               },
             );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTicketLinkingSection() {
+    final authService = context.watch<AuthService>();
+    final currentUser = authService.currentUserModel;
+
+    if (currentUser == null ||
+        (!currentUser.isAdmin && !currentUser.isManager)) {
+      return const SizedBox.shrink();
+    }
+
+    // If ticket is locked, show read-only display
+    if (_isTicketLocked && _selectedDefectId != null) {
+      final linkedDefect =
+          _availableDefects.where((d) => d.id == _selectedDefectId).firstOrNull;
+
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.indigo.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Colors.indigo.shade300,
+            width: 1.5,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.link,
+                  size: 18,
+                  color: Colors.indigo.shade700,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Linked Ticket',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    color: Colors.indigo.shade700,
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.indigo.shade100,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.lock, size: 12, color: Colors.indigo.shade700),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Locked',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.indigo.shade700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.indigo.shade200,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.indigo,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.warning_amber_rounded,
+                        color: Colors.white, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          linkedDefect?.description ?? 'Ticket',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            color: Colors.indigo.shade900,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Reported by: ${linkedDefect?.reportedByName ?? "Unknown"} • ${linkedDefect != null ? "${linkedDefect.createdAt.day}/${linkedDefect.createdAt.month}/${linkedDefect.createdAt.year}" : ""}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.indigo.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Cannot be changed - linked to ticket',
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.indigo.shade500,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Normal dropdown when not locked
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Link to Ticket (Optional)',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Associate this task with a ticket',
+          style: TextStyle(color: Colors.grey, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String?>(
+          value: _selectedDefectId,
+          decoration: const InputDecoration(
+            hintText: 'Select a ticket (optional)',
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+          items: [
+            const DropdownMenuItem<String?>(
+              value: null,
+              child: Text('No ticket selected'),
+            ),
+            ..._availableDefects.map((defect) => DropdownMenuItem<String?>(
+                  value: defect.id,
+                  child: Text(
+                    defect.description.length > 50
+                        ? '${defect.description.substring(0, 50)}...'
+                        : defect.description,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                )),
+          ],
+          onChanged: (value) {
+            setState(() => _selectedDefectId = value);
           },
         ),
       ],
@@ -948,9 +1162,23 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           recurringType: _isRecurring ? _recurringType : null,
           recurringEndDate: _isRecurring ? _recurringEndDate : null,
           parentTaskId: _existingTask?.parentTaskId,
+          defectId: _selectedDefectId,
         );
 
         await firestoreService.updateTask(task.id, task.toFirestore());
+
+        if (_selectedDefectId != null) {
+          final defect = await firestoreService.getDefect(_selectedDefectId!);
+          if (defect != null) {
+            final updatedLinkedTasks = List<String>.from(defect.linkedTaskIds);
+            if (!updatedLinkedTasks.contains(task.id)) {
+              updatedLinkedTasks.add(task.id);
+              await firestoreService.updateDefect(_selectedDefectId!, {
+                'linkedTaskIds': updatedLinkedTasks,
+              });
+            }
+          }
+        }
 
         if (mounted) {
           UiHelpers.showSnackBar(context, 'Task updated successfully');
@@ -975,9 +1203,23 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           isRecurring: _isRecurring,
           recurringType: _isRecurring ? _recurringType : null,
           recurringEndDate: _isRecurring ? _recurringEndDate : null,
+          defectId: _selectedDefectId,
         );
 
         final taskId = await firestoreService.createTask(task);
+
+        if (_selectedDefectId != null) {
+          final defect = await firestoreService.getDefect(_selectedDefectId!);
+          if (defect != null) {
+            final updatedLinkedTasks = List<String>.from(defect.linkedTaskIds);
+            if (!updatedLinkedTasks.contains(taskId)) {
+              updatedLinkedTasks.add(taskId);
+              await firestoreService.updateDefect(_selectedDefectId!, {
+                'linkedTaskIds': updatedLinkedTasks,
+              });
+            }
+          }
+        }
 
         if (_selectedFiles.isNotEmpty) {
           final uploadResult = await storageService.uploadTaskAttachments(

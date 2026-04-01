@@ -18,6 +18,10 @@ class UserModel {
   final DateTime? lockedUntil;
   final String subscriptionPlan;
   final DateTime? subscriptionEndDate;
+  final String? telegramChatId;
+  final bool telegramNotifications;
+  final String? telegramBotToken;
+  final String? telegramBotUsername;
 
   UserModel({
     required this.uid,
@@ -36,6 +40,10 @@ class UserModel {
     this.lockedUntil,
     this.subscriptionPlan = 'free',
     this.subscriptionEndDate,
+    this.telegramChatId,
+    this.telegramNotifications = false,
+    this.telegramBotToken,
+    this.telegramBotUsername,
   });
 
   bool get isAdmin => role == 'admin';
@@ -89,6 +97,10 @@ class UserModel {
       lockedUntil: _parseDateTimeNullable(data['lockedUntil']),
       subscriptionPlan: data['subscriptionPlan'] ?? 'free',
       subscriptionEndDate: _parseDateTimeNullable(data['subscriptionEndDate']),
+      telegramChatId: data['telegramChatId'],
+      telegramNotifications: data['telegramNotifications'] ?? false,
+      telegramBotToken: data['telegramBotToken'],
+      telegramBotUsername: data['telegramBotUsername'],
     );
   }
 
@@ -136,6 +148,10 @@ class UserModel {
       lockedUntil: _parseDateTimeNullable(data['lockedUntil']),
       subscriptionPlan: data['subscriptionPlan'] ?? 'free',
       subscriptionEndDate: _parseDateTimeNullable(data['subscriptionEndDate']),
+      telegramChatId: data['telegramChatId'],
+      telegramNotifications: data['telegramNotifications'] ?? false,
+      telegramBotToken: data['telegramBotToken'],
+      telegramBotUsername: data['telegramBotUsername'],
     );
   }
 
@@ -154,9 +170,16 @@ class UserModel {
       'profileImageUrl': profileImageUrl,
       'pinHash': pinHash,
       'failedLoginAttempts': failedLoginAttempts,
-      'lockedUntil': lockedUntil != null ? Timestamp.fromDate(lockedUntil!) : null,
+      'lockedUntil':
+          lockedUntil != null ? Timestamp.fromDate(lockedUntil!) : null,
       'subscriptionPlan': subscriptionPlan,
-      'subscriptionEndDate': subscriptionEndDate != null ? Timestamp.fromDate(subscriptionEndDate!) : null,
+      'subscriptionEndDate': subscriptionEndDate != null
+          ? Timestamp.fromDate(subscriptionEndDate!)
+          : null,
+      'telegramChatId': telegramChatId,
+      'telegramNotifications': telegramNotifications,
+      'telegramBotToken': telegramBotToken,
+      'telegramBotUsername': telegramBotUsername,
     };
   }
 
@@ -177,6 +200,10 @@ class UserModel {
     DateTime? lockedUntil,
     String? subscriptionPlan,
     DateTime? subscriptionEndDate,
+    String? telegramChatId,
+    bool? telegramNotifications,
+    String? telegramBotToken,
+    String? telegramBotUsername,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -195,6 +222,11 @@ class UserModel {
       lockedUntil: lockedUntil ?? this.lockedUntil,
       subscriptionPlan: subscriptionPlan ?? this.subscriptionPlan,
       subscriptionEndDate: subscriptionEndDate ?? this.subscriptionEndDate,
+      telegramChatId: telegramChatId ?? this.telegramChatId,
+      telegramNotifications:
+          telegramNotifications ?? this.telegramNotifications,
+      telegramBotToken: telegramBotToken ?? this.telegramBotToken,
+      telegramBotUsername: telegramBotUsername ?? this.telegramBotUsername,
     );
   }
 

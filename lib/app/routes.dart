@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/phone_login_screen.dart';
+import '../features/auth/presentation/import_users_screen.dart';
 import '../features/tasks/presentation/worker_dashboard_screen.dart';
 import '../features/tasks/presentation/manager_dashboard_screen.dart';
 import '../features/tasks/presentation/admin_dashboard_screen.dart';
@@ -20,6 +21,8 @@ import '../features/defects/presentation/report_defect_screen.dart';
 import '../features/defects/presentation/admin_defects_screen.dart';
 import '../features/defects/presentation/defect_detail_screen.dart';
 import '../features/defects/presentation/worker_defects_screen.dart';
+import '../features/settings/presentation/telegram_settings_screen.dart';
+import '../features/settings/presentation/language_settings_screen.dart';
 import '../core/widgets/splash_screen.dart';
 
 class AppRouter {
@@ -105,13 +108,18 @@ class AppRouter {
         ),
         GoRoute(
           path: '/create-task',
-          builder: (context, state) => const CreateTaskScreen(),
+          builder: (context, state) {
+            final defectId = state.uri.queryParameters['defectId'];
+            return CreateTaskScreen(preSelectedDefectId: defectId);
+          },
         ),
         GoRoute(
           path: '/edit-task/:taskId',
           builder: (context, state) {
             final taskId = state.pathParameters['taskId']!;
-            return CreateTaskScreen(taskId: taskId);
+            final defectId = state.uri.queryParameters['defectId'];
+            return CreateTaskScreen(
+                taskId: taskId, preSelectedDefectId: defectId);
           },
         ),
         GoRoute(
@@ -163,6 +171,18 @@ class AppRouter {
         GoRoute(
           path: '/my-defects',
           builder: (context, state) => const WorkerDefectsScreen(),
+        ),
+        GoRoute(
+          path: '/import-users',
+          builder: (context, state) => const ImportUsersScreen(),
+        ),
+        GoRoute(
+          path: '/language-settings',
+          builder: (context, state) => const LanguageSettingsScreen(),
+        ),
+        GoRoute(
+          path: '/telegram-settings',
+          builder: (context, state) => const TelegramSettingsScreen(),
         ),
       ],
       errorBuilder: (context, state) => Scaffold(

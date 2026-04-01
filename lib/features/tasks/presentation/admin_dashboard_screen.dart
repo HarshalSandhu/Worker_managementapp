@@ -9,11 +9,19 @@ import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../domain/task_model.dart';
 import '../../../features/auth/domain/user_model.dart';
+import '../../../features/defects/domain/defect_model.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/helpers.dart';
 import '../../../services/chat_service.dart';
 import '../../chat/domain/conversation_model.dart';
+
+class _QuickActionItem {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  _QuickActionItem(this.icon, this.label, this.onTap);
+}
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -523,19 +531,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               if (isNarrow) ...[
                 _buildRecentTasksCard(),
                 const SizedBox(height: 24),
+                _buildRecentTicketsCard(),
+                const SizedBox(height: 24),
                 _buildQuickActionsCard(),
               ] else
-                Row(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      flex: 2,
-                      child: _buildRecentTasksCard(),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: _buildRecentTasksCard(),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: _buildRecentTicketsCard(),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: _buildQuickActionsCard(),
-                    ),
+                    const SizedBox(height: 24),
+                    _buildQuickActionsCard(),
                   ],
                 ),
             ],
@@ -701,6 +718,125 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  Widget _buildRecentTicketsCard() {
+    final firestoreService = context.read<FirestoreService>();
+    final authService = context.read<AuthService>();
+    final adminId = authService.currentUserModel?.uid ?? '';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Recent Tickets',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                TextButton(
+                  onPressed: () => context.push('/defects'),
+                  child: const Text('View All'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            StreamBuilder<List<DefectModel>>(
+              stream: firestoreService.defectsForAdminStream(adminId),
+              builder: (context, snapshot) {
+                final allDefects = snapshot.data ?? [];
+                final activeDefects = allDefects
+                    .where((d) =>
+                        d.status == 'pending' || d.status == 'in_progress')
+                    .take(5)
+                    .toList();
+
+                if (activeDefects.isEmpty) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text('No active tickets'),
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: activeDefects
+                      .map((defect) => _buildDefectListItem(defect))
+                      .toList(),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDefectListItem(DefectModel defect) {
+    Color statusColor;
+    String statusText;
+    switch (defect.status) {
+      case 'pending':
+        statusColor = Colors.orange;
+        statusText = 'Pending';
+        break;
+      case 'in_progress':
+        statusColor = Colors.blue;
+        statusText = 'In Progress';
+        break;
+      case 'resolved':
+        statusColor = Colors.green;
+        statusText = 'Resolved';
+        break;
+      case 'rejected':
+        statusColor = Colors.red;
+        statusText = 'Rejected';
+        break;
+      default:
+        statusColor = Colors.grey;
+        statusText = defect.status;
+    }
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.orange.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Icon(Icons.warning, color: Colors.orange, size: 20),
+      ),
+      title: Text(
+        defect.description,
+        style: const TextStyle(fontWeight: FontWeight.w500),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text('By: ${defect.reportedByName}'),
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: statusColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          statusText,
+          style: TextStyle(
+            color: statusColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+      onTap: () => context.push('/defect/${defect.id}'),
+    );
+  }
+
   Widget _buildQuickActionsCard() {
     return Card(
       child: Padding(
@@ -712,41 +848,195 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               'Quick Actions',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 16),
-            _buildQuickAction(
-              Icons.add_task,
-              'Create Task',
-              () => context.push('/create-task'),
-            ),
-            _buildQuickAction(
-              Icons.person_add,
-              'Add User',
-              () => _showCreateUserDialog(),
-            ),
-            _buildQuickAction(
-              Icons.bar_chart,
-              'View Reports',
-              () => context.push('/reports'),
-            ),
-            _buildQuickAction(
-              Icons.people,
-              'Manage Users',
-              () => setState(() => _selectedNavIndex = 3),
-            ),
-            _buildQuickAction(
-              Icons.warning,
-              'View Tickets',
-              () => context.push('/defects'),
-            ),
-            const Divider(),
-            _buildQuickAction(
-              Icons.sync,
-              'Migrate Existing Data',
-              _migrateExistingData,
+            const SizedBox(height: 20),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth > 400;
+
+                if (isWide) {
+                  return Column(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                              child: _buildQuickActionCategory(
+                                  'Tasks', Icons.assignment, [
+                            _QuickActionItem(Icons.add_task, 'Create Task',
+                                () => context.push('/create-task')),
+                            _QuickActionItem(Icons.assessment, 'View Reports',
+                                () => context.push('/reports')),
+                            _QuickActionItem(Icons.warning, 'View Tickets',
+                                () => context.push('/defects')),
+                          ])),
+                          const SizedBox(width: 16),
+                          Expanded(
+                              child: _buildQuickActionCategory(
+                                  'Users', Icons.people_outline, [
+                            _QuickActionItem(Icons.person_add, 'Add User',
+                                () => _showCreateUserDialog()),
+                            _QuickActionItem(Icons.upload_file, 'Import Users',
+                                () => context.push('/import-users')),
+                            _QuickActionItem(Icons.group, 'Manage Users',
+                                () => setState(() => _selectedNavIndex = 3)),
+                          ])),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                              child: _buildQuickActionCategory(
+                                  'Settings', Icons.settings_outlined, [
+                            _QuickActionItem(Icons.language, 'Language',
+                                () => context.push('/language-settings')),
+                            _QuickActionItem(Icons.telegram, 'Telegram Bot',
+                                () => context.push('/telegram-settings')),
+                          ])),
+                          const SizedBox(width: 16),
+                          Expanded(
+                              child: _buildQuickActionCategory(
+                                  'Tools', Icons.build_outlined, [
+                            _QuickActionItem(Icons.sync, 'Migrate Data',
+                                _migrateExistingData),
+                          ])),
+                        ],
+                      ),
+                    ],
+                  );
+                } else {
+                  // Mobile: single column
+                  return Column(
+                    children: [
+                      _buildQuickActionCategory('Tasks', Icons.assignment, [
+                        _QuickActionItem(Icons.add_task, 'Create Task',
+                            () => context.push('/create-task')),
+                        _QuickActionItem(Icons.assessment, 'View Reports',
+                            () => context.push('/reports')),
+                        _QuickActionItem(Icons.warning, 'View Tickets',
+                            () => context.push('/defects')),
+                      ]),
+                      const SizedBox(height: 16),
+                      _buildQuickActionCategory('Users', Icons.people_outline, [
+                        _QuickActionItem(Icons.person_add, 'Add User',
+                            () => _showCreateUserDialog()),
+                        _QuickActionItem(Icons.upload_file, 'Import Users',
+                            () => context.push('/import-users')),
+                        _QuickActionItem(Icons.group, 'Manage Users',
+                            () => setState(() => _selectedNavIndex = 3)),
+                      ]),
+                      const SizedBox(height: 16),
+                      _buildQuickActionCategory(
+                          'Settings', Icons.settings_outlined, [
+                        _QuickActionItem(Icons.language, 'Language',
+                            () => context.push('/language-settings')),
+                        _QuickActionItem(Icons.telegram, 'Telegram Bot',
+                            () => context.push('/telegram-settings')),
+                      ]),
+                      const SizedBox(height: 16),
+                      _buildQuickActionCategory('Tools', Icons.build_outlined, [
+                        _QuickActionItem(
+                            Icons.sync, 'Migrate Data', _migrateExistingData),
+                      ]),
+                    ],
+                  );
+                }
+              },
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildQuickActionCategory(
+      String title, IconData icon, List<_QuickActionItem> actions) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 16, color: AppTheme.primaryColor),
+            const SizedBox(width: 6),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.primaryColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                AppTheme.primaryColor.withValues(alpha: 0.08),
+                AppTheme.primaryColor.withValues(alpha: 0.03),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: AppTheme.primaryColor.withValues(alpha: 0.15),
+            ),
+          ),
+          child: Column(
+            children: actions.asMap().entries.map((entry) {
+              final index = entry.key;
+              final action = entry.value;
+              return Column(
+                children: [
+                  InkWell(
+                    onTap: action.onTap,
+                    borderRadius: BorderRadius.vertical(
+                      top: index == 0 ? const Radius.circular(10) : Radius.zero,
+                      bottom: index == actions.length - 1
+                          ? const Radius.circular(10)
+                          : Radius.zero,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          Icon(action.icon,
+                              size: 18, color: AppTheme.primaryColor),
+                          const SizedBox(width: 10),
+                          Text(
+                            action.label,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color:
+                                  AppTheme.primaryColor.withValues(alpha: 0.8),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const Spacer(),
+                          Icon(Icons.chevron_right,
+                              size: 18,
+                              color:
+                                  AppTheme.primaryColor.withValues(alpha: 0.5)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (index < actions.length - 1)
+                    Divider(
+                        height: 1,
+                        indent: 12,
+                        endIndent: 12,
+                        color: AppTheme.primaryColor.withValues(alpha: 0.1)),
+                ],
+              );
+            }).toList(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -959,6 +1249,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
 
     return Card(
+      color: AppTheme.primaryColor.withValues(alpha: 0.03),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: AppTheme.primaryColor.withValues(alpha: 0.15),
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -966,13 +1264,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.search, color: Colors.grey.shade600),
+                Icon(Icons.filter_list, color: AppTheme.primaryColor),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   'Search & Filter Tasks',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryColor,
                   ),
                 ),
               ],
@@ -992,7 +1291,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           controller: _searchController,
                           decoration: InputDecoration(
                             hintText: 'Search by task name or worker...',
-                            prefixIcon: const Icon(Icons.search),
+                            prefixIcon: Icon(Icons.search,
+                                color: AppTheme.primaryColor),
+                            filled: true,
+                            fillColor:
+                                AppTheme.primaryColor.withValues(alpha: 0.05),
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(Icons.clear),
@@ -1004,6 +1307,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 : null,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: AppTheme.primaryColor
+                                    .withValues(alpha: 0.3),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: AppTheme.primaryColor
+                                    .withValues(alpha: 0.3),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: AppTheme.primaryColor,
+                                width: 2,
+                              ),
                             ),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 16,
@@ -1021,6 +1342,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           setState(() => _searchQuery = _searchController.text);
                         },
                         style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryColor,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 14),
                           shape: RoundedRectangleBorder(
@@ -1040,22 +1362,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     value: _filterStatus,
                     decoration: InputDecoration(
                       labelText: 'Status',
+                      filled: true,
+                      fillColor: AppTheme.primaryColor.withValues(alpha: 0.05),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor,
+                          width: 2,
+                        ),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 12,
                       ),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'all', child: Text('All Status')),
+                    dropdownColor: Colors.white,
+                    items: [
+                      const DropdownMenuItem(
+                          value: 'all', child: Text('All Status')),
                       DropdownMenuItem(
-                          value: 'pending', child: Text('Pending')),
+                          value: 'pending',
+                          child: Text('Pending',
+                              style: TextStyle(color: Colors.orange.shade700))),
                       DropdownMenuItem(
-                          value: 'in_progress', child: Text('In Progress')),
+                          value: 'in_progress',
+                          child: Text('In Progress',
+                              style: TextStyle(color: Colors.blue.shade700))),
                       DropdownMenuItem(
-                          value: 'completed', child: Text('Completed')),
+                          value: 'completed',
+                          child: Text('Completed',
+                              style: TextStyle(color: Colors.green.shade700))),
                     ],
                     onChanged: (value) {
                       setState(() => _filterStatus = value ?? 'all');
@@ -1070,20 +1418,54 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     value: _filterPriority,
                     decoration: InputDecoration(
                       labelText: 'Priority',
+                      filled: true,
+                      fillColor: AppTheme.primaryColor.withValues(alpha: 0.05),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor,
+                          width: 2,
+                        ),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 12,
                       ),
                     ),
-                    items: const [
-                      DropdownMenuItem(
+                    dropdownColor: Colors.white,
+                    items: [
+                      const DropdownMenuItem(
                           value: 'all', child: Text('All Priority')),
-                      DropdownMenuItem(value: 'high', child: Text('High')),
-                      DropdownMenuItem(value: 'medium', child: Text('Medium')),
-                      DropdownMenuItem(value: 'low', child: Text('Low')),
+                      DropdownMenuItem(
+                          value: 'high',
+                          child: Text('High',
+                              style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'medium',
+                          child: Text('Medium',
+                              style: TextStyle(
+                                  color: Colors.orange.shade700,
+                                  fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'low',
+                          child: Text('Low',
+                              style: TextStyle(
+                                  color: Colors.green.shade700,
+                                  fontWeight: FontWeight.w600))),
                     ],
                     onChanged: (value) {
                       setState(() => _filterPriority = value ?? 'all');
@@ -1098,14 +1480,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     value: _filterWorkerId,
                     decoration: InputDecoration(
                       labelText: 'Assigned To',
+                      filled: true,
+                      fillColor: AppTheme.primaryColor.withValues(alpha: 0.05),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor,
+                          width: 2,
+                        ),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 12,
                       ),
                     ),
+                    dropdownColor: Colors.white,
                     items: [
                       const DropdownMenuItem(
                           value: null, child: Text('All Workers')),

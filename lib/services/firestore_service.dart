@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+import 'package:crypto/crypto.dart';
+import 'dart:convert';
 import '../core/constants/app_constants.dart';
 import '../features/auth/domain/user_model.dart';
 import '../features/tasks/domain/task_model.dart';
@@ -605,6 +607,13 @@ class FirestoreService {
     });
   }
 
+  Future<void> updateDefect(String defectId, Map<String, dynamic> data) async {
+    await _defectsCollection.doc(defectId).update({
+      ...data,
+      'updatedAt': Timestamp.fromDate(DateTime.now()),
+    });
+  }
+
   Future<void> deleteDefect(String defectId) async {
     await _defectsCollection.doc(defectId).delete();
   }
@@ -663,5 +672,158 @@ class FirestoreService {
         .get();
 
     return snapshot.docs.isNotEmpty;
+  }
+
+  // ========== Telegram Operations ==========
+
+  CollectionReference get _telegramLinkCodesCollection =>
+      _firestore.collection('telegram_link_codes');
+
+  Future<Map<String, dynamic>?> verifyTelegramLinkCode(String code) async {
+    final normalizedCode = code.toUpperCase().trim();
+    final snapshot = await _telegramLinkCodesCollection
+        .where('code', isEqualTo: normalizedCode)
+        .where('used', isEqualTo: false)
+        .where('expiresAt', isGreaterThan: Timestamp.now())
+        .limit(1)
+        .get();
+
+    if (snapshot.docs.isEmpty) {
+      return null;
+    }
+
+    final doc = snapshot.docs.first;
+    return {
+      'chatId': doc['chatId'],
+      'uid': doc['uid'],
+      'code': doc['code'],
+    };
+  }
+
+  Future<void> linkTelegramAccount(String uid, String chatId) async {
+    await _usersCollection.doc(uid).update({
+      'telegramChatId': chatId,
+      'telegramNotifications': true,
+    });
+  }
+
+  Future<void> unlinkTelegramAccount(String uid) async {
+    await _usersCollection.doc(uid).update({
+      'telegramChatId': null,
+      'telegramNotifications': false,
+    });
+  }
+
+  Future<void> updateTelegramNotifications(String uid, bool enabled) async {
+    await _usersCollection.doc(uid).update({
+      'telegramNotifications': enabled,
+    });
+  }
+
+  Future<void> markLinkCodeAsUsed(String code) async {
+    final normalizedCode = code.toUpperCase().trim();
+    final snapshot = await _telegramLinkCodesCollection
+        .where('code', isEqualTo: normalizedCode)
+        .limit(1)
+        .get();
+
+    if (snapshot.docs.isNotEmpty) {
+      await snapshot.docs.first.reference.update({'used': true});
+    }
+  }
+
+  Future<String?> getUserByTelegramChatId(String chatId) async {
+    final snapshot = await _usersCollection
+        .where('telegramChatId', isEqualTo: chatId)
+        .limit(1)
+        .get();
+
+    if (snapshot.docs.isEmpty) {
+      return null;
+    }
+
+    return snapshot.docs.first.id;
+  }
+
+  Future<String?> getTelegramChatId(String uid) async {
+    final user = await getUser(uid);
+    return user?.telegramChatId;
+  }
+
+  // ========== CSV Import Operations ==========
+
+  String _generateRandomPassword() {
+    final random = DateTime.now().millisecondsSinceEpoch % 9000 + 1000;
+    return random.toString();
+  }
+
+  String _hashPassword(String password) {
+    final bytes = utf8.encode(password);
+    return sha256.convert(bytes).toString();
+  }
+
+  Future<Map<String, dynamic>> importUsersFromCSV({
+    required List<Map<String, dynamic>> users,
+    required String adminId,
+  }) async {
+    int created = 0;
+    int skipped = 0;
+    final List<Map<String, String>> createdUsers = [];
+
+    for (final userData in users) {
+      final name = userData['name']?.toString().trim() ?? '';
+      final phone = userData['phone']?.toString().trim() ?? '';
+      final email = userData['email']?.toString().trim();
+      final role =
+          userData['role']?.toString().trim().toLowerCase() ?? 'worker';
+
+      if (name.isEmpty || phone.isEmpty) {
+        skipped++;
+        continue;
+      }
+
+      final normalizedPhone = phone.replaceAll(RegExp(r'[\s\-\(\)]'), '');
+
+      final existingSnapshot = await _usersCollection
+          .where('phone', isEqualTo: normalizedPhone)
+          .limit(1)
+          .get();
+
+      if (existingSnapshot.docs.isNotEmpty) {
+        skipped++;
+        continue;
+      }
+
+      final uid = _uuid.v4();
+      final password = _generateRandomPassword();
+      final pinHash = _hashPassword(password);
+
+      final user = UserModel(
+        uid: uid,
+        name: name,
+        phone: normalizedPhone,
+        email: email,
+        role: role,
+        adminId: adminId,
+        createdAt: DateTime.now(),
+        status: 'active',
+        pinHash: pinHash,
+      );
+
+      await createUser(user);
+
+      created++;
+      createdUsers.add({
+        'name': name,
+        'phone': normalizedPhone,
+        'password': password,
+      });
+    }
+
+    return {
+      'created': created,
+      'skipped': skipped,
+      'users': createdUsers,
+    };
   }
 }
