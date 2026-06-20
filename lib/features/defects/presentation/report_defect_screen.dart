@@ -1,7 +1,9 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../../../services/storage_service.dart';
@@ -51,17 +53,79 @@ class _ReportDefectScreenState extends State<ReportDefectScreen> {
   }
 
   Future<void> _pickImages() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        allowMultiple: true,
-        type: FileType.image,
-        withData: true,
-      );
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Colors.orange),
+                title: const Text('Take Photo'),
+                onTap: () => Navigator.pop(context, 'camera'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Colors.orange),
+                title: const Text('Choose from Gallery'),
+                onTap: () => Navigator.pop(context, 'gallery'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.attach_file, color: Colors.orange),
+                title: const Text('Attach Files'),
+                onTap: () => Navigator.pop(context, 'file'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
-      if (result != null) {
-        setState(() {
-          _selectedFiles = [..._selectedFiles, ...result.files];
-        });
+    if (source == null) return;
+
+    try {
+      if (source == 'file') {
+        final result = await FilePicker.platform.pickFiles(
+          allowMultiple: true,
+          type: FileType.image,
+          withData: true,
+        );
+        if (result != null) {
+          setState(() {
+            _selectedFiles = [..._selectedFiles, ...result.files];
+          });
+        }
+      } else {
+        final picker = ImagePicker();
+        final XFile? image = await picker.pickImage(
+          source: source == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          imageQuality: 85,
+        );
+        if (image != null) {
+          final bytes = await image.readAsBytes();
+          final platformFile = PlatformFile(
+            name: image.name,
+            bytes: bytes,
+            size: bytes.length,
+            path: image.path,
+          );
+          setState(() {
+            _selectedFiles.add(platformFile);
+          });
+        }
       }
     } catch (e) {
       if (mounted) {

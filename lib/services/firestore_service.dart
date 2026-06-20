@@ -345,7 +345,7 @@ class FirestoreService {
     });
 
     await _tasksCollection.doc(taskId).update({
-      'status': 'in_progress',
+      'status': 'pending',
       'approvalHistory': history,
       'requestReason': reason,
       'updatedAt': DateTime.now(),
@@ -370,8 +370,8 @@ class FirestoreService {
 
     return {
       'pending': tasks.where((t) => t.status == 'pending').length,
-      'in_progress': tasks.where((t) => t.status == 'in_progress').length,
       'completed': tasks.where((t) => t.status == 'completed').length,
+      'checked': tasks.where((t) => t.status == 'checked').length,
       'total': tasks.length,
       'overdue': tasks.where((t) => t.isOverdue).length,
     };

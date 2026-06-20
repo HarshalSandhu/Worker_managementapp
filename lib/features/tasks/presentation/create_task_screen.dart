@@ -1,9 +1,14 @@
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:photo_view/photo_view.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../../../services/storage_service.dart';
@@ -32,6 +37,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   String _selectedPriority = 'medium';
   int _priorityOrder = 0;
   String? _selectedWorkerName;
+  String? _selectedAssignerId;
+  String? _selectedAssignerName;
   DateTime? _selectedDeadline;
   List<PlatformFile> _selectedFiles = [];
   List<TaskAttachment> _existingAttachments = [];
@@ -70,6 +77,18 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       _selectedDefectId = widget.preSelectedDefectId;
       _isTicketLocked = true;
     }
+
+    // Auto-select current user as assigner if admin/manager
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final currentUser = context.read<AuthService>().currentUserModel;
+      if (currentUser != null &&
+          (currentUser.isAdmin || currentUser.isManager)) {
+        setState(() {
+          _selectedAssignerId = currentUser.uid;
+          _selectedAssignerName = currentUser.name;
+        });
+      }
+    });
   }
 
   Future<void> _loadAvailableDefects() async {
@@ -81,9 +100,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       final adminId =
           currentUser.isAdmin ? currentUser.uid : (currentUser.adminId ?? '');
       final defects = await firestoreService.getDefectsForAdmin(adminId);
-      final activeDefects = defects
-          .where((d) => d.status == 'pending' || d.status == 'in_progress')
-          .toList();
+      final activeDefects =
+          defects.where((d) => d.status == 'pending').toList();
       if (mounted) {
         setState(() {
           _availableDefects = activeDefects;
@@ -131,6 +149,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       _isRecurring = task.isRecurring;
       _recurringType = task.recurringType ?? 'daily';
       _recurringEndDate = task.recurringEndDate;
+      _selectedAssignerId = task.assignerId;
+      _selectedAssignerName = task.assignerName;
     }
 
     if (mounted) {
@@ -183,6 +203,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                             _buildDescriptionField(),
                             const SizedBox(height: 20),
                             _buildWorkerDropdown(),
+                            const SizedBox(height: 20),
+                            _buildAssignerDropdown(),
                             const SizedBox(height: 20),
                             _buildTicketLinkingSection(),
                             const SizedBox(height: 20),
@@ -367,6 +389,96 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   return 'Please select a worker';
                 }
                 return null;
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAssignerDropdown() {
+    final authService = context.watch<AuthService>();
+    final firestoreService = context.read<FirestoreService>();
+    final currentUser = authService.currentUserModel;
+    final adminId =
+        currentUser?.isAdmin == true ? currentUser?.uid : currentUser?.adminId;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Assigned By',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        StreamBuilder<List<UserModel>>(
+          stream: firestoreService.usersStream(
+            role: 'admin',
+            adminId: adminId,
+          ),
+          builder: (context, snapshot) {
+            final admins = snapshot.data ?? [];
+            final allAssigners =
+                currentUser?.isAdmin == true || currentUser?.isManager == true
+                    ? [
+                        currentUser!,
+                        ...admins.where((a) => a.uid != currentUser!.uid)
+                      ]
+                    : admins;
+
+            return DropdownButtonFormField<String>(
+              value: _selectedAssignerId,
+              decoration: const InputDecoration(
+                hintText: 'Who is assigning this task?',
+              ),
+              items: allAssigners.map((user) {
+                return DropdownMenuItem(
+                  value: user.uid,
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundColor:
+                            AppTheme.primaryColor.withValues(alpha: 0.2),
+                        child: Text(
+                          user.name.isNotEmpty
+                              ? user.name[0].toUpperCase()
+                              : 'A',
+                          style: const TextStyle(
+                            color: AppTheme.primaryColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(user.name),
+                          Text(
+                            user.role.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  final selected =
+                      allAssigners.firstWhere((u) => u.uid == value);
+                  setState(() {
+                    _selectedAssignerId = value;
+                    _selectedAssignerName = selected.name;
+                  });
+                }
               },
             );
           },
@@ -980,6 +1092,69 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
             spacing: 8,
             runSpacing: 8,
             children: _existingAttachments.map((attachment) {
+              final isImage = attachment.type == 'image';
+              if (isImage) {
+                return Stack(
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: GestureDetector(
+                          onTap: () => _previewNetworkImage(attachment.url),
+                          child: CachedNetworkImage(
+                            imageUrl: attachment.url,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              color: Colors.grey.shade200,
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              ),
+                            ),
+                            errorWidget: (context, url, error) => Container(
+                              color: Colors.grey.shade200,
+                              child: const Icon(Icons.image, size: 32),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _existingAttachments.remove(attachment);
+                          });
+                        },
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
               return Chip(
                 avatar: Icon(
                   _getFileIcon(attachment.type),
@@ -1009,7 +1184,55 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: _selectedFiles.map((file) {
+            children: _selectedFiles.asMap().entries.map((entry) {
+              final index = entry.key;
+              final file = entry.value;
+              final isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp']
+                  .contains((file.extension ?? '').toLowerCase());
+              if (isImage && file.bytes != null) {
+                return Stack(
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: GestureDetector(
+                          onTap: () => _previewImage(file.bytes!),
+                          child: Image.memory(file.bytes!, fit: BoxFit.cover),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedFiles.removeAt(index);
+                          });
+                        },
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
               return Chip(
                 avatar: Icon(
                   _getFileIcon(file.extension ?? ''),
@@ -1077,18 +1300,135 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   }
 
   Future<void> _pickFiles() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: AppConstants.allowedFileExtensions,
-      allowMultiple: true,
-      withData: true,
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading:
+                    const Icon(Icons.camera_alt, color: AppTheme.primaryColor),
+                title: const Text('Take Photo'),
+                onTap: () => Navigator.pop(context, 'camera'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library,
+                    color: AppTheme.primaryColor),
+                title: const Text('Choose from Gallery'),
+                onTap: () => Navigator.pop(context, 'gallery'),
+              ),
+              ListTile(
+                leading:
+                    const Icon(Icons.attach_file, color: AppTheme.primaryColor),
+                title: const Text('Attach Files'),
+                onTap: () => Navigator.pop(context, 'file'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
 
-    if (result != null) {
-      setState(() {
-        _selectedFiles.addAll(result.files);
-      });
+    if (source == null) return;
+
+    if (source == 'file') {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: AppConstants.allowedFileExtensions,
+        allowMultiple: true,
+        withData: true,
+      );
+      if (result != null) {
+        setState(() => _selectedFiles.addAll(result.files));
+      }
+    } else {
+      final picker = ImagePicker();
+      final XFile? image = await picker.pickImage(
+        source: source == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        final fileName = image.name;
+        final platformFile = PlatformFile(
+          name: fileName,
+          bytes: bytes,
+          size: bytes.length,
+          path: image.path,
+        );
+        setState(() => _selectedFiles.add(platformFile));
+      }
     }
+  }
+
+  void _previewNetworkImage(String url) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+          ),
+          body: PhotoView(
+            imageProvider: CachedNetworkImageProvider(url),
+            minScale: PhotoViewComputedScale.contained,
+            maxScale: PhotoViewComputedScale.covered * 3,
+            backgroundDecoration: const BoxDecoration(color: Colors.black),
+            loadingBuilder: (context, event) => const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+            errorBuilder: (context, error, stackTrace) => const Center(
+              child: Icon(Icons.broken_image, color: Colors.white, size: 64),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _previewImage(Uint8List bytes) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            PhotoView(
+              imageProvider: MemoryImage(bytes),
+              minScale: PhotoViewComputedScale.contained,
+              maxScale: PhotoViewComputedScale.covered * 3,
+              backgroundDecoration: const BoxDecoration(color: Colors.black),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 32),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildSubmitButton() {
@@ -1149,9 +1489,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           workerName: _selectedWorkerName!,
           adminName: currentUser.name,
           adminId: _existingTask?.adminId ?? adminId ?? '',
-          status: _isScheduled
-              ? 'scheduled'
-              : (_existingTask?.status ?? 'in_progress'),
+          status:
+              _isScheduled ? 'scheduled' : (_existingTask?.status ?? 'pending'),
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,
           deadline: _selectedDeadline,
@@ -1164,6 +1503,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           recurringEndDate: _isRecurring ? _recurringEndDate : null,
           parentTaskId: _existingTask?.parentTaskId,
           defectId: _selectedDefectId,
+          assignerId: _selectedAssignerId,
+          assignerName: _selectedAssignerName,
         );
 
         await firestoreService.updateTask(task.id, task.toFirestore());
@@ -1193,7 +1534,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           workerName: _selectedWorkerName!,
           adminName: currentUser.name,
           adminId: adminId ?? '',
-          status: _isScheduled ? 'scheduled' : 'in_progress',
+          status: _isScheduled ? 'scheduled' : 'pending',
           priority: _selectedPriority,
           priorityOrder: _priorityOrder,
           deadline: _selectedDeadline,
@@ -1205,6 +1546,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           recurringType: _isRecurring ? _recurringType : null,
           recurringEndDate: _isRecurring ? _recurringEndDate : null,
           defectId: _selectedDefectId,
+          assignerId: _selectedAssignerId,
+          assignerName: _selectedAssignerName,
         );
 
         final taskId = await firestoreService.createTask(task);

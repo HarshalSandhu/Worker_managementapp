@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:photo_view/photo_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
@@ -215,7 +216,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             _buildMetadataRow(
               Icons.person_add_outlined,
               'Assigned By',
-              task.adminName ?? 'Unknown',
+              task.assignerName ?? task.adminName ?? 'Unknown',
             ),
             if (task.deadline != null) ...[
               const Divider(),
@@ -334,7 +335,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final isImage = attachment.type == 'image';
 
     return GestureDetector(
-      onTap: () => _showAttachmentOptions(attachment),
+      onTap: () {
+        if (isImage) {
+          _showImagePreview(attachment);
+        } else {
+          _showAttachmentOptions(attachment);
+        }
+      },
       child: Container(
         width: 100,
         margin: const EdgeInsets.only(right: 12),
@@ -472,38 +479,37 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> _showImagePreview(TaskAttachment attachment) async {
-    await showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
-        child: Stack(
-          children: [
-            Center(
-              child: InteractiveViewer(
-                child: CachedNetworkImage(
-                  imageUrl: attachment.url,
-                  fit: BoxFit.contain,
-                  placeholder: (context, url) => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
-                  errorWidget: (context, url, error) => const Icon(
-                    Icons.error,
-                    size: 64,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+            title: Text(
+              attachment.name,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white, size: 32),
-                onPressed: () => Navigator.pop(context),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.download, color: Colors.white),
+                onPressed: () => _downloadFile(attachment),
               ),
+            ],
+          ),
+          body: PhotoView(
+            imageProvider: CachedNetworkImageProvider(attachment.url),
+            minScale: PhotoViewComputedScale.contained,
+            maxScale: PhotoViewComputedScale.covered * 3,
+            backgroundDecoration: const BoxDecoration(color: Colors.black),
+            loadingBuilder: (context, event) => const Center(
+              child: CircularProgressIndicator(color: Colors.white),
             ),
-          ],
+            errorBuilder: (context, error, stackTrace) => const Center(
+              child: Icon(Icons.broken_image, color: Colors.white, size: 64),
+            ),
+          ),
         ),
       ),
     );
@@ -552,9 +558,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     switch (status) {
       case 'pending':
         return 0;
-      case 'in_progress':
-        return 1;
       case 'completed':
+        return 1;
+      case 'checked':
         return 2;
       default:
         return 0;
@@ -581,13 +587,17 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Show admin approval/rejection buttons for waiting_for_approval tasks
-        if (isAdminOrManager && task.status == 'waiting_for_approval') ...[
-          _buildApprovalActionCard(task),
+        // Show check button for admin/manager when task is completed
+        if (isAdminOrManager && task.status == 'completed') ...[
+          _buildCheckActionCard(task),
           const SizedBox(height: 20),
         ],
 
-        // Show pending request card for admin/manager
+        // Show mark complete button for worker when task is pending
+        if (isWorker && task.status == 'pending') ...[
+          _buildMarkCompleteCard(task),
+          const SizedBox(height: 20),
+        ],
         if (isAdminOrManager && task.hasStatusChangeRequest) ...[
           _buildPendingRequestCard(task),
           const SizedBox(height: 20),
@@ -623,38 +633,39 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        if (isWorker && task.status == 'in_progress') ...[
+        if (isWorker && task.status == 'pending') ...[
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () =>
-                  _updateTaskStatus(task.id, 'waiting_for_approval'),
+              onPressed: () => _updateTaskStatus(task.id, 'completed'),
               icon: const Icon(Icons.check_circle, size: 20),
-              label: const Text('Mark as Complete'),
+              label: const Text('Mark Complete'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.successColor,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
-        ] else if (isWorker && task.status == 'waiting_for_approval') ...[
+        ] else if (isWorker && task.status == 'completed') ...[
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.purple.withValues(alpha: 0.1),
+              color: AppTheme.successColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
+              border: Border.all(
+                  color: AppTheme.successColor.withValues(alpha: 0.3)),
             ),
             child: const Column(
               children: [
-                Icon(Icons.hourglass_top, color: Colors.purple, size: 32),
+                Icon(Icons.hourglass_top,
+                    color: AppTheme.successColor, size: 32),
                 SizedBox(height: 8),
                 Text(
-                  'Awaiting Admin Approval',
+                  'Awaiting Admin Check',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Colors.purple,
+                    color: AppTheme.successColor,
                   ),
                 ),
                 SizedBox(height: 4),
@@ -668,12 +679,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
         ] else if (isAdminOrManager) ...[
           Row(
-            children: TaskStatus.all.map((status) {
+            children: ['pending', 'completed', 'checked'].map((status) {
               final isSelected = task.status == status;
               return Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(
-                    right: status != TaskStatus.all.last ? 8 : 0,
+                    right: status != 'checked' ? 8 : 0,
                   ),
                   child:
                       _buildStatusButton(task, status, isSelected, true, false),
@@ -813,14 +824,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     );
   }
 
-  Widget _buildApprovalActionCard(TaskModel task) {
+  Widget _buildCheckActionCard(TaskModel task) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.purple.withValues(alpha: 0.1),
+        color: AppTheme.primaryColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border:
-            Border.all(color: Colors.purple.withValues(alpha: 0.5), width: 2),
+        border: Border.all(
+            color: AppTheme.primaryColor.withValues(alpha: 0.5), width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -831,20 +842,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.purple.withValues(alpha: 0.2),
+                  color: AppTheme.primaryColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.pending_actions,
-                    color: Colors.purple, size: 24),
+                child: const Icon(Icons.check_circle,
+                    color: AppTheme.primaryColor, size: 24),
               ),
               const SizedBox(width: 12),
               const Expanded(
                 child: Text(
-                  'Task Completed - Awaiting Approval',
+                  'Task Completed by Worker',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Colors.purple,
+                    color: AppTheme.primaryColor,
                   ),
                 ),
               ),
@@ -852,44 +863,129 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Worker ${task.workerName} marked this task as complete. Please review and approve or reject.',
+            'Worker ${task.workerName} marked this task as complete. Please review and check to complete.',
             style: TextStyle(
               fontSize: 13,
               color: Colors.grey.shade700,
             ),
           ),
           const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _checkTask(task.id),
+              icon: const Icon(Icons.check, size: 18),
+              label: const Text('Check & Complete'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryColor,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMarkCompleteCard(TaskModel task) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.successColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+            color: AppTheme.successColor.withValues(alpha: 0.5), width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _showRejectDialog(task),
-                  icon: const Icon(Icons.close, size: 18),
-                  label: const Text('Reject'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.errorColor,
-                    side: BorderSide(color: AppTheme.errorColor),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.successColor.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
                 ),
+                child: const Icon(Icons.task_alt,
+                    color: AppTheme.successColor, size: 24),
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _approveTask(task.id),
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Approve & Complete'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.successColor,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+              const Expanded(
+                child: Text(
+                  'Ready to Complete',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.successColor,
                   ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          Text(
+            'Mark this task as complete. Admin will verify and mark as checked.',
+            style: TextStyle(
+              fontSize: 13,
+              color: Colors.grey.shade700,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _markTaskComplete(task.id),
+              icon: const Icon(Icons.check, size: 18),
+              label: const Text('Mark Complete'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.successColor,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _checkTask(String taskId) async {
+    try {
+      final firestoreService = context.read<FirestoreService>();
+      await firestoreService.updateTask(
+          taskId, {'status': 'checked', 'updatedAt': DateTime.now()});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Task marked as checked')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _markTaskComplete(String taskId) async {
+    try {
+      final firestoreService = context.read<FirestoreService>();
+      await firestoreService.updateTask(
+          taskId, {'status': 'completed', 'updatedAt': DateTime.now()});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Task marked as complete')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _showRejectDialog(TaskModel task) async {
@@ -1263,22 +1359,22 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             : AppTheme.warningColor.withValues(alpha: 0.1);
         textColor = isSelected ? Colors.white : AppTheme.warningColor;
         break;
-      case 'in_progress':
-        backgroundColor = isSelected
-            ? AppTheme.primaryColor
-            : AppTheme.primaryColor.withValues(alpha: 0.1);
-        textColor = isSelected ? Colors.white : AppTheme.primaryColor;
-        break;
-      case 'waiting_for_approval':
+      case 'pending':
         backgroundColor =
-            isSelected ? Colors.purple : Colors.purple.withValues(alpha: 0.1);
-        textColor = isSelected ? Colors.white : Colors.purple.shade700;
+            isSelected ? Colors.grey.shade700 : Colors.grey.shade200;
+        textColor = isSelected ? Colors.white : Colors.grey.shade700;
         break;
       case 'completed':
         backgroundColor = isSelected
             ? AppTheme.successColor
             : AppTheme.successColor.withValues(alpha: 0.1);
         textColor = isSelected ? Colors.white : AppTheme.successColor;
+        break;
+      case 'checked':
+        backgroundColor = isSelected
+            ? AppTheme.primaryColor
+            : AppTheme.primaryColor.withValues(alpha: 0.1);
+        textColor = isSelected ? Colors.white : AppTheme.primaryColor;
         break;
       default:
         backgroundColor = Colors.grey;
@@ -1372,13 +1468,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   Color _getStatusColor(String status) {
     switch (status) {
       case 'pending':
-        return AppTheme.warningColor;
-      case 'in_progress':
-        return AppTheme.primaryColor;
+        return Colors.grey.shade700;
       case 'completed':
         return AppTheme.successColor;
-      default:
+      case 'checked':
         return AppTheme.primaryColor;
+      default:
+        return Colors.grey;
     }
   }
 

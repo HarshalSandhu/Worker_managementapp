@@ -39,6 +39,8 @@ class TaskModel {
   final String workerName;
   final String adminName;
   final String adminId;
+  final String? assignerId;
+  final String? assignerName;
   final String status;
   final String priority;
   final int priorityOrder;
@@ -90,6 +92,8 @@ class TaskModel {
     this.recurringEndDate,
     this.parentTaskId,
     this.defectId,
+    this.assignerId,
+    this.assignerName,
     this.approvalHistory = const [],
   });
 
@@ -150,7 +154,7 @@ class TaskModel {
       workerName: data['workerName'] ?? data['assignedToName'] ?? '',
       adminName: data['adminName'] ?? data['assignedByName'] ?? '',
       adminId: data['adminId'] ?? '',
-      status: data['status'] ?? 'in_progress',
+      status: data['status'] ?? 'pending',
       priority: data['priority'] ?? 'medium',
       priorityOrder: data['priorityOrder'] ?? 0,
       deadline: (data['deadline'] as Timestamp?)?.toDate(),
@@ -170,6 +174,8 @@ class TaskModel {
       recurringEndDate: (data['recurringEndDate'] as Timestamp?)?.toDate(),
       parentTaskId: data['parentTaskId'],
       defectId: data['defectId'],
+      assignerId: data['assignerId'],
+      assignerName: data['assignerName'],
       approvalHistory: (data['approvalHistory'] as List<dynamic>?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
@@ -206,6 +212,8 @@ class TaskModel {
           : null,
       'parentTaskId': parentTaskId,
       'defectId': defectId,
+      'assignerId': assignerId,
+      'assignerName': assignerName,
       'approvalHistory': approvalHistory,
     };
   }
@@ -234,6 +242,8 @@ class TaskModel {
     DateTime? recurringEndDate,
     String? parentTaskId,
     String? defectId,
+    String? assignerId,
+    String? assignerName,
     List<Map<String, dynamic>>? approvalHistory,
   }) {
     return TaskModel(
@@ -260,6 +270,8 @@ class TaskModel {
       recurringEndDate: recurringEndDate ?? this.recurringEndDate,
       parentTaskId: parentTaskId ?? this.parentTaskId,
       defectId: defectId ?? this.defectId,
+      assignerId: assignerId ?? this.assignerId,
+      assignerName: assignerName ?? this.assignerName,
       approvalHistory: approvalHistory ?? this.approvalHistory,
     );
   }

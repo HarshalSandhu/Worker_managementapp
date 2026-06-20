@@ -26,7 +26,7 @@ class WorkerDashboardScreen extends StatefulWidget {
 
 class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   int _selectedIndex = 0;
-  int _selectedTaskTab = 0; // 0 = Active, 1 = Completed
+  int _selectedTaskTab = 0; // 0 = Pending, 1 = Completed, 2 = Checked
   int _unreadMessageCount = 0;
   StreamSubscription<int>? _unreadCountSubscription;
 
@@ -213,7 +213,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
                       color: _selectedTaskTab == 0
-                          ? AppTheme.primaryColor
+                          ? Colors.grey.shade700
                           : Colors.grey.shade200,
                       borderRadius: const BorderRadius.horizontal(
                         left: Radius.circular(8),
@@ -221,7 +221,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        'Active',
+                        'Pending',
                         style: TextStyle(
                           color: _selectedTaskTab == 0
                               ? Colors.white
@@ -238,8 +238,28 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                   onTap: () => setState(() => _selectedTaskTab = 1),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 12),
+                    color: Colors.transparent,
+                    child: Center(
+                      child: Text(
+                        'Completed',
+                        style: TextStyle(
+                          color: _selectedTaskTab == 1
+                              ? Colors.white
+                              : Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedTaskTab = 2),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: _selectedTaskTab == 1
+                      color: _selectedTaskTab == 2
                           ? AppTheme.primaryColor
                           : Colors.grey.shade200,
                       borderRadius: const BorderRadius.horizontal(
@@ -248,9 +268,9 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        l10n.completed,
+                        'Checked',
                         style: TextStyle(
-                          color: _selectedTaskTab == 1
+                          color: _selectedTaskTab == 2
                               ? Colors.white
                               : Colors.grey.shade700,
                           fontWeight: FontWeight.w600,
@@ -283,21 +303,19 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               tasks = tasks.where((t) => t.status != 'scheduled').toList();
 
               if (_selectedTaskTab == 0) {
-                tasks = tasks
-                    .where((t) =>
-                        t.status == 'in_progress' ||
-                        t.status == 'waiting_for_approval')
-                    .toList();
-              } else {
+                tasks = tasks.where((t) => t.status == 'pending').toList();
+              } else if (_selectedTaskTab == 1) {
                 tasks = tasks.where((t) => t.status == 'completed').toList();
+              } else {
+                tasks = tasks.where((t) => t.status == 'checked').toList();
               }
 
               tasks.sort((a, b) {
-                // First sort by status: in_progress first, then waiting_for_approval, then completed
+                // First sort by status: pending first, then completed, then checked
                 final statusOrder = {
-                  'in_progress': 0,
-                  'waiting_for_approval': 1,
-                  'completed': 2,
+                  'pending': 0,
+                  'completed': 1,
+                  'checked': 2,
                 };
                 final aOrder = statusOrder[a.status] ?? 3;
                 final bOrder = statusOrder[b.status] ?? 3;
@@ -478,6 +496,21 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(Icons.person,
+                        size: 14, color: Colors.white.withValues(alpha: 0.8)),
+                    const SizedBox(width: 4),
+                    Text(
+                      'By: ${task.assignerName ?? task.adminName ?? 'Admin'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Row(
                   children: [

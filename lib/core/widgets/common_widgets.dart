@@ -138,20 +138,16 @@ class StatusChip extends StatelessWidget {
 
     switch (status.toLowerCase()) {
       case 'pending':
-        backgroundColor = AppTheme.warningColor.withValues(alpha: 0.2);
-        textColor = AppTheme.warningColor;
-        break;
-      case 'in_progress':
-        backgroundColor = AppTheme.primaryColor.withValues(alpha: 0.2);
-        textColor = AppTheme.primaryColor;
-        break;
-      case 'waiting_for_approval':
-        backgroundColor = Colors.purple.withValues(alpha: 0.2);
-        textColor = Colors.purple.shade700;
+        backgroundColor = Colors.grey.shade200;
+        textColor = Colors.grey.shade700;
         break;
       case 'completed':
         backgroundColor = AppTheme.successColor.withValues(alpha: 0.2);
         textColor = AppTheme.successColor;
+        break;
+      case 'checked':
+        backgroundColor = AppTheme.primaryColor.withValues(alpha: 0.2);
+        textColor = AppTheme.primaryColor;
         break;
       default:
         backgroundColor = Colors.grey.shade200;
@@ -242,10 +238,10 @@ class TaskStatusColors {
     switch (status.toLowerCase()) {
       case 'completed':
         return AppTheme.successColor;
-      case 'in_progress':
+      case 'checked':
         return AppTheme.primaryColor;
       case 'pending':
-        return AppTheme.warningColor;
+        return Colors.grey.shade700;
       default:
         return Colors.grey;
     }
@@ -255,10 +251,10 @@ class TaskStatusColors {
     switch (status.toLowerCase()) {
       case 'completed':
         return AppTheme.successColor.withValues(alpha: 0.15);
-      case 'in_progress':
+      case 'checked':
         return AppTheme.primaryColor.withValues(alpha: 0.15);
       case 'pending':
-        return AppTheme.warningColor.withValues(alpha: 0.15);
+        return Colors.grey.shade200;
       default:
         return Colors.grey.withValues(alpha: 0.15);
     }
@@ -268,10 +264,10 @@ class TaskStatusColors {
     switch (status.toLowerCase()) {
       case 'completed':
         return AppTheme.successColor.withValues(alpha: 0.5);
-      case 'in_progress':
+      case 'checked':
         return AppTheme.primaryColor.withValues(alpha: 0.5);
       case 'pending':
-        return AppTheme.warningColor.withValues(alpha: 0.5);
+        return Colors.grey.shade400;
       default:
         return Colors.grey.withValues(alpha: 0.5);
     }
@@ -281,7 +277,7 @@ class TaskStatusColors {
     switch (status.toLowerCase()) {
       case 'completed':
         return AppTheme.successColor;
-      case 'in_progress':
+      case 'checked':
         return AppTheme.primaryColor;
       case 'pending':
         return AppTheme.warningColor;
@@ -292,10 +288,10 @@ class TaskStatusColors {
 
   static IconData getStatusIcon(String status) {
     switch (status.toLowerCase()) {
-      case 'completed':
+      case 'checked':
         return Icons.check_circle;
-      case 'in_progress':
-        return Icons.play_circle_fill;
+      case 'completed':
+        return Icons.task_alt;
       case 'pending':
         return Icons.schedule;
       default:

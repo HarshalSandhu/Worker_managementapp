@@ -40,6 +40,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String _filterStatus = 'all';
   String _filterPriority = 'all';
   String? _filterWorkerId;
+  String? _filterAssigner;
+  String? _filterAssignerId;
 
   // Unread message count
   int _unreadMessageCount = 0;
@@ -704,7 +706,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 TextButton(
                   onPressed: () => setState(() => _selectedNavIndex = 1),
-                  child: const Text('View All'),
+                  child: const Text('View All',
+                      style: TextStyle(color: Colors.grey)),
                 ),
               ],
             ),
@@ -714,10 +717,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               builder: (context, snapshot) {
                 final allTasks = snapshot.data ?? [];
                 allTasks.sort((a, b) {
-                  if (a.status == 'waiting_for_approval' &&
-                      b.status != 'waiting_for_approval') return -1;
-                  if (a.status != 'waiting_for_approval' &&
-                      b.status == 'waiting_for_approval') return 1;
+                  if (a.status == 'completed' && b.status != 'completed')
+                    return -1;
+                  if (a.status != 'completed' && b.status == 'completed')
+                    return 1;
                   return b.updatedAt.compareTo(a.updatedAt);
                 });
                 final tasks = allTasks.take(5).toList();
@@ -787,7 +790,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 TextButton(
                   onPressed: () => context.push('/defects'),
-                  child: const Text('View All'),
+                  child: const Text('View All',
+                      style: TextStyle(color: Colors.grey)),
                 ),
               ],
             ),
@@ -797,8 +801,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               builder: (context, snapshot) {
                 final allDefects = snapshot.data ?? [];
                 final activeDefects = allDefects
-                    .where((d) =>
-                        d.status == 'pending' || d.status == 'in_progress')
+                    .where((d) => d.status == 'pending')
                     .take(5)
                     .toList();
 
@@ -833,7 +836,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         statusText = 'Pending';
         break;
       case 'in_progress':
-        statusColor = Colors.blue;
+        statusColor = Colors.grey;
         statusText = 'In Progress';
         break;
       case 'resolved':
@@ -1239,6 +1242,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             return false;
           }
 
+          // Assigner filter
+          if (_filterAssigner != null) {
+            final taskAssigner = task.assignerName ?? task.adminName;
+            if (taskAssigner != _filterAssigner) {
+              return false;
+            }
+          }
+
           return true;
         }).toList();
 
@@ -1468,19 +1479,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       DropdownMenuItem(
                           value: 'pending',
                           child: Text('Pending',
-                              style: TextStyle(color: Colors.orange.shade700))),
-                      DropdownMenuItem(
-                          value: 'in_progress',
-                          child: Text('In Progress',
-                              style: TextStyle(color: Colors.blue.shade700))),
-                      DropdownMenuItem(
-                          value: 'waiting_for_approval',
-                          child: Text('Waiting for Approval',
-                              style: TextStyle(color: Colors.purple.shade700))),
+                              style: TextStyle(color: Colors.grey.shade700))),
                       DropdownMenuItem(
                           value: 'completed',
                           child: Text('Completed',
                               style: TextStyle(color: Colors.green.shade700))),
+                      DropdownMenuItem(
+                          value: 'checked',
+                          child: Text('Checked',
+                              style: TextStyle(color: AppTheme.primaryColor))),
                     ],
                     onChanged: (value) {
                       setState(() => _filterStatus = value ?? 'all');
@@ -1602,6 +1609,59 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     },
                   ),
                 ),
+
+                // Assigner filter
+                SizedBox(
+                  width: 200,
+                  child: DropdownButtonFormField<String?>(
+                    value: _filterAssigner,
+                    decoration: InputDecoration(
+                      labelText: 'Assigned By',
+                      filled: true,
+                      fillColor: AppTheme.primaryColor.withValues(alpha: 0.05),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: AppTheme.primaryColor,
+                          width: 2,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                    dropdownColor: Colors.white,
+                    items: [
+                      const DropdownMenuItem(
+                          value: null, child: Text('All Assigners')),
+                      ...allTasks
+                          .map((t) => t.assignerName ?? t.adminName)
+                          .toSet()
+                          .where((n) => n != null && n.isNotEmpty)
+                          .map((name) => DropdownMenuItem(
+                                value: name,
+                                child: Text(name!,
+                                    overflow: TextOverflow.ellipsis),
+                              )),
+                    ],
+                    onChanged: (value) {
+                      setState(() => _filterAssigner = value);
+                    },
+                  ),
+                ),
               ],
             ),
           ],
@@ -1617,6 +1677,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _filterStatus = 'all';
       _filterPriority = 'all';
       _filterWorkerId = null;
+      _filterAssigner = null;
     });
   }
 
@@ -1635,6 +1696,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           columns: const [
             DataColumn(label: Text('Title')),
             DataColumn(label: Text('Assigned To')),
+            DataColumn(label: Text('Assigned By')),
             DataColumn(label: Text('Status')),
             DataColumn(label: Text('Priority')),
             DataColumn(label: Text('Order')),
@@ -1687,6 +1749,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   onTap: () => context.push('/task/${task.id}'),
                 ),
                 DataCell(Text(task.workerName ?? 'Unknown')),
+                DataCell(
+                    Text(task.assignerName ?? task.adminName ?? 'Unknown')),
                 DataCell(
                   Container(
                     padding:
